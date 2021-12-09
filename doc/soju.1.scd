@@ -92,6 +92,8 @@ The following directives are supported:
 	- _irc+insecure://[host][:port]_ listens with plain-text over TCP (default
 	  port if omitted: 6667)
 	- _unix://<path>_ listens on a Unix domain socket
+	- _fileno://[fd]_ accepts connections on an opened file descriptor socket.
+	  This can be used for socket activation.
 	- _https://[host][:port]_ listens for HTTPS connections (default port: 443)
 	  and handles the following requests:
 		- _/socket_ for WebSocket

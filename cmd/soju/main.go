@@ -13,6 +13,7 @@ import (
 	"net/url"
 	"os"
 	"os/signal"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"syscall"
@@ -250,6 +251,21 @@ func main() {
 			if err := os.Chmod(path, 0775); err != nil {
 				log.Printf("failed to chmod Unix IRC socket: %v", err)
 			}
+		case "fileno":
+			fd, err := strconv.Atoi(u.Host)
+			if err != nil {
+				log.Fatalf("failed to parse FD number: %v", err)
+			}
+			ln, err := net.FileListener(os.NewFile(uintptr(fd), fmt.Sprintf("/dev/fd/%d", fd)))
+			if err != nil {
+				log.Fatalf("failed to create listener on %q: %v", listen, err)
+			}
+			ln = proxyProtoListener(ln, srv)
+			go func() {
+				if err := srv.Serve(ln); err != nil {
+					log.Printf("serving %q: %v", listen, err)
+				}
+			}()
 		case "unix+admin":
 			path := u.Host + u.Path
 			if path == "" {
