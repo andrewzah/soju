@@ -310,7 +310,7 @@ func (ms *fsMessageStore) parseMessagesBefore(ref time.Time, end time.Time, opti
 	}
 }
 
-func (ms *fsMessageStore) parseMessagesAfter(ref time.Time, end time.Time, options *LoadMessageOptions, selector func(m *irc.Message) bool) ([]*irc.Message, error) {
+func (ms *fsMessageStore) parseMessagesAfter(ref time.Time, end time.Time, enforceAfterRef bool, options *LoadMessageOptions, selector func(m *irc.Message) bool) ([]*irc.Message, error) {
 	path := ms.logPath(options.Network, options.Entity, ref)
 	f, err := os.Open(path)
 	if err != nil {
@@ -327,7 +327,7 @@ func (ms *fsMessageStore) parseMessagesAfter(ref time.Time, end time.Time, optio
 		msg, t, err := ms.parseMessage(sc.Text(), options.Network, options.Entity, ref, options.Events)
 		if err != nil {
 			return nil, err
-		} else if msg == nil || !t.After(ref) {
+		} else if msg == nil || (enforceAfterRef && !t.After(ref)) {
 			continue
 		} else if !end.IsZero() && !t.Before(end) {
 			break
@@ -429,7 +429,7 @@ func (ms *fsMessageStore) getAfterTime(ctx context.Context, start time.Time, end
 
 		parseOptions := *options
 		parseOptions.Limit = remaining
-		buf, err := ms.parseMessagesAfter(ref, end, &parseOptions, selector)
+		buf, err := ms.parseMessagesAfter(ref, end, ref.Equal(start), &parseOptions, selector)
 		if err != nil {
 			return nil, err
 		}
