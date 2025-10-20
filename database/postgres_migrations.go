@@ -109,4 +109,5 @@ var postgresMigrations = []string{
 		);
 	`,
 	`ALTER TABLE "DeviceCertificate" ADD COLUMN last_ip TEXT NOT NULL DEFAULT ''`,
+	`ALTER TABLE "MessageTarget" ADD COLUMN alert BOOLEAN NOT NULL DEFAULT FALSE`,
 }

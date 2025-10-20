@@ -749,6 +749,7 @@ func (uc *upstreamConn) handleMessage(ctx context.Context, msg *irc.Message) err
 		ch := uc.network.channels.Get(bufferName)
 		highlight := false
 		detached := false
+		alert := false
 		if ch != nil && isText && !self {
 			if ch.Detached {
 				uc.handleDetachedMessage(ctx, ch, msg)
@@ -759,12 +760,20 @@ func (uc *upstreamConn) handleMessage(ctx context.Context, msg *irc.Message) err
 				uc.updateChannelAutoDetach(bufferName)
 			}
 
+			cmt, err := uc.srv.db.GetMessageTarget(ctx, uc.network.ID, ch.Name)
+			if err != nil {
+				uc.logger.Printf("failed to get the message target for %q: %v", ch.Name, err)
+			}
+			if cmt != nil {
+				alert = cmt.Alert
+			}
+
 			if ch.Detached && ch.RelayDetached == database.FilterNone {
 				detached = true
 			}
 		}
 
-		sendWebPush := !self && !detached && isText && (highlight || directMessage)
+		sendWebPush := !self && !detached && isText && (highlight || directMessage || alert)
 
 		sourceCM := uc.network.casemap(msg.Prefix.Name)
 		mt, err := uc.srv.db.GetMessageTarget(ctx, uc.network.ID, sourceCM)

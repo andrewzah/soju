@@ -333,6 +333,7 @@ type MessageTarget struct {
 	Pinned  bool
 	Muted   bool
 	Blocked bool
+	Alert   bool
 }
 
 func toNullString(s string) sql.NullString {

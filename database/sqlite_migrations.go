@@ -210,4 +210,5 @@ var sqliteMigrations = []string{
 		);
 	`,
 	`ALTER TABLE DeviceCertificate ADD COLUMN last_ip TEXT NOT NULL DEFAULT ''`,
+	`ALTER TABLE MessageTarget ADD COLUMN alert INTEGER NOT NULL DEFAULT 0`,
 }

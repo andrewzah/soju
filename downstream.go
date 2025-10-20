@@ -3067,6 +3067,7 @@ func (dc *downstreamConn) handleMessageRegistered(ctx context.Context, msg *irc.
 				m["soju.im/pinned"] = nil
 				m["soju.im/muted"] = nil
 				m["soju.im/blocked"] = nil
+				m["soju.im/alert"] = nil
 			}
 			switch subcommand {
 			case "SET":
@@ -3886,6 +3887,7 @@ func (dc *downstreamConn) handleMetadataSub(ctx context.Context, msg *irc.Messag
 			case "soju.im/pinned":
 			case "soju.im/muted":
 			case "soju.im/blocked":
+			case "soju.im/alert":
 			default:
 				dc.SendMessage(ctx, &irc.Message{
 					Command: "FAIL",
@@ -4001,6 +4003,8 @@ func (dc *downstreamConn) setMessageTargetMetadata(ctx context.Context, target s
 			mv, ok = parseMessageTargetMetadataBool(v, &mt.Muted)
 		case "soju.im/blocked":
 			mv, ok = parseMessageTargetMetadataBool(v, &mt.Blocked)
+		case "soju.im/alert":
+			mv, ok = parseMessageTargetMetadataBool(v, &mt.Alert)
 		default:
 			dc.SendMessage(ctx, &irc.Message{
 				Tags:    tags,
@@ -4063,6 +4067,11 @@ func getMessageTargetMetadata(mt *database.MessageTarget) map[string]string {
 		m["soju.im/blocked"] = "1"
 	} else {
 		m["soju.im/blocked"] = "0"
+	}
+	if mt.Alert {
+		m["soju.im/alert"] = "1"
+	} else {
+		m["soju.im/alert"] = "0"
 	}
 	return m
 }
