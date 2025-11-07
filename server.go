@@ -242,6 +242,12 @@ func (s *Server) Start() error {
 		s.disableInactiveUsersLoop()
 	}()
 
+	s.stopWG.Add(1)
+	go func() {
+		defer s.stopWG.Done()
+		s.messageExpiryLoop()
+	}()
+
 	return nil
 }
 
@@ -717,6 +723,23 @@ func (s *Server) disableInactiveUsersLoop() {
 	}
 }
 
+func (s *Server) messageExpiryLoop() {
+	ticker := time.NewTicker(24 * time.Hour)
+	defer ticker.Stop()
+
+	for {
+		select {
+		case <-s.stopCh:
+			return
+		case <-ticker.C:
+		}
+
+		if err := s.deleteExpiredMessages(context.TODO()); err != nil {
+			s.Logger.Printf("failed to delete expired messages: %v", err)
+		}
+	}
+}
+
 func (s *Server) disableInactiveUsers(ctx context.Context) error {
 	delay := s.Config().DisableInactiveUsersDelay
 	if delay == 0 {
@@ -782,6 +805,24 @@ func (s *Server) disableInactiveUsers(ctx context.Context) error {
 		}
 	}
 
+	return nil
+}
+
+func (s *Server) deleteExpiredMessages(ctx context.Context) error {
+	messageExpiry := s.Config().MessageExpiry
+	if messageExpiry == 0 {
+		return nil
+	}
+
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
+	defer cancel()
+
+	before := time.Now().Add(-messageExpiry)
+	if err := s.db.DeleteMessagesBefore(ctx, before); err != nil {
+		return fmt.Errorf("failed to delete expired messages: %w", err)
+	}
+
+	s.Logger.Printf("deleted messages older than %v", before.Format(time.RFC3339))
 	return nil
 }
 

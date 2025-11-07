@@ -246,6 +246,18 @@ The following directives are supported:
 	For instance, "30d" disables users 30 days after they last disconnect from
 	the bouncer.
 
+*message-expiry* <duration>
+	Automatically delete messages older than the specified duration.
+
+	The duration is a positive decimal number followed by the unit "d"
+	(days). For instance, "30d" deletes messages with timestamps older than
+	30 days.
+
+	Messages are deleted once per day. For instance, "30d" will delete
+	messages older than 30 days.
+
+	By default, messages are kept indefinitely.
+
 *enable-user-on-auth* true|false
 	Enable users when they successfully authenticate.
 
