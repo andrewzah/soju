@@ -256,6 +256,11 @@ The following directives are supported:
 	Messages are deleted once per day. For instance, "30d" will delete
 	messages older than 30 days.
 
+	Note: When enabling this directive on an existing installation with a
+	large message history, the SQLite backend will run VACUUM after deletion
+	to reclaim disk space. VACUUM can take considerable time on large
+	databases as it rebuilds the entire database file.
+
 	By default, messages are kept indefinitely.
 
 *enable-user-on-auth* true|false

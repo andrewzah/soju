@@ -1337,7 +1337,12 @@ func (db *SqliteDB) DeleteMessagesBefore(ctx context.Context, before time.Time) 
 	ctx, cancel := context.WithTimeout(ctx, sqliteQueryTimeout)
 	defer cancel()
 
-	_, err := db.db.ExecContext(ctx, "DELETE FROM Message WHERE time < ?", sqliteTime{before})
+	if _, err := db.db.ExecContext(ctx, "DELETE FROM Message WHERE time < ?", sqliteTime{before}); err != nil {
+		return err
+	}
+
+	// VACUUM to reclaim disk space from deleted messages
+	_, err := db.db.ExecContext(ctx, "VACUUM")
 	return err
 }
 
