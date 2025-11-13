@@ -640,22 +640,46 @@ func (dc *downstreamConn) SendBatch(ctx context.Context, typ string, params []st
 	dc.lastBatchRef++
 	ref := fmt.Sprintf("%v", dc.lastBatchRef)
 
-	if dc.caps.IsEnabled("batch") {
-		dc.SendMessage(ctx, &irc.Message{
-			Tags:    tags,
-			Command: "BATCH",
-			Params:  append([]string{"+" + ref, typ}, params...),
-		})
+	if !dc.caps.IsEnabled("batch") {
+		f(ref)
+		return
+	}
+
+	labelCtx := downstreamLabelContextFrom(ctx, dc.id)
+	var labelBatch bool
+	if labelCtx != nil && labelCtx.label != "" && labelCtx.pendingMsg == nil && labelCtx.batch == "" {
+		// Sending batch as first (and only) response to a labeled request.
+		// Send the batch as is without wrapping it in a labeled-response outer batch.
+		if tags == nil {
+			tags = make(irc.Tags)
+		}
+		tags["label"] = labelCtx.label
+		labelCtx.label = ""
+		labelBatch = true
+	}
+
+	dc.SendMessage(ctx, &irc.Message{
+		Tags:    tags,
+		Command: "BATCH",
+		Params:  append([]string{"+" + ref, typ}, params...),
+	})
+
+	if labelBatch {
+		labelCtx.label = tags["label"]
+		labelCtx.batch = ref
 	}
 
 	f(ref)
 
-	if dc.caps.IsEnabled("batch") {
-		dc.SendMessage(ctx, &irc.Message{
-			Command: "BATCH",
-			Params:  []string{"-" + ref},
-		})
+	if labelBatch {
+		labelCtx.label = ""
+		labelCtx.batch = ""
 	}
+
+	dc.SendMessage(ctx, &irc.Message{
+		Command: "BATCH",
+		Params:  []string{"-" + ref},
+	})
 }
 
 // sendMessageWithID sends an outgoing message with the specified internal ID.
