@@ -114,8 +114,9 @@ If the server successfully processed the pin request, it MUST send back a `PIN`
 subcommand to the client.
 
 The server MUST NOT fail on the sole reason that the `name` parameter is deemed
-invalid. Instead, it MUST reply with an accepted name. Client MUST NOT assume
-the `name` parameter from the server reply is the same as the one it sent.
+invalid. Instead, it MUST reply with an accepted name. The client MUST NOT
+assume the `name` parameter from the server reply is the same as the one it
+sent.
 
 Once the server sends the `PIN` subcommand, and until the certificate
 fingerprint is deleted with the `DELETE` subcommand, the server SHOULD
@@ -124,8 +125,8 @@ certificate. However, a client MUST NOT assume that SASL EXTERNAL authentication
 attempts will succeed even after receiving the `PIN` subcommand, since the
 certificate's fingerprint might be deleted by another client concurrently.
 
-Servers MAY send the `PIN` subcommand on their own. Clients SHOULD handle
-receiving unprompted `PIN` subcommands and remember they can authenticate using
+The server MAY send the `PIN` subcommand on their own. The client SHOULD handle
+receiving unprompted `PIN` subcommands and remember it can authenticate using
 SASL EXTERNAL in future IRC sessions.
 
 ### `CLIENTCERT LIST` subcommand
