@@ -156,7 +156,7 @@ following keys are defined:
 - `time`: the time of the last successful authentication attempt using the
   pinned certificate. The value MUST follow the format of time values defined by
   the [server-time] extension.
-- `last-ip`: the IP of the last client that successfully authenticated using the
+- `ip`: the IP of the last client that successfully authenticated using the
   pinned certificate. The value MUST be either an `IP-literal` or an
   `IPv4address` as defined by [RFC3986].
 
@@ -244,7 +244,7 @@ S: CLIENTCERT PIN :senpai on linux
 C: CLIENTCERT LIST
 S: :server BATCH +ok client-cert
 S: @batch=ok CLIENTCERT LIST F70EC120E1603A58F5979A36221630D92AC75DBAEF8C205B5BB94463E1FBB73BB8E77172BB4CCC4B17FA9F7162AFA80F4E865798DF6CDE7F30E50B0362180E82 :senpai on linux
-S: @batch=ok CLIENTCERT LIST 27776A4894173B93D4E7D4896B9DD617E8132342D1D71CCC4AE341931C30F75EA26316D1C27308D014C034CFDDAFEF879B394439A83BD59C93C6F0CD2B0ADE42 time=2019-01-04T14:34:09.123Z last-ip=127.0.0.1 :Goguma on Android
+S: @batch=ok CLIENTCERT LIST 27776A4894173B93D4E7D4896B9DD617E8132342D1D71CCC4AE341931C30F75EA26316D1C27308D014C034CFDDAFEF879B394439A83BD59C93C6F0CD2B0ADE42 time=2019-01-04T14:34:09.123Z ip=127.0.0.1 :Goguma on Android
 S: :server BATCH -ok
 
 C: QUIT
