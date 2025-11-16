@@ -205,12 +205,6 @@ This section is non-normative.
 
 This section is also TODO
 
-## Server considerations
-
-This section is non-normative.
-
-This section is also TODO don't send your reverse proxy's ip in LIST replies!!!
-
 ## Examples
 
 An example of a client that connects with a TLS client certificate, negotiates
