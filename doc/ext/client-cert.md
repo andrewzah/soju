@@ -81,9 +81,8 @@ In the above listings, the parameters have the following formats:
 - The length of the `name` parameter MUST be at least 1 and at most 64 bytes.
   The `name` parameter MAY contain any byte allowed in a trailing IRC parameter
   as defined by [Modern IRC].
-- `key` and `value` follow the formats of `key` and `escaped_value` defined by
-  the [Message Tags] extension. The `value` MAY be empty, but the equal sign
-  (`=`) MUST always be present.
+- `key=value` follows the format of `tag` defined by the [Message Tags]
+  extension.
 - `fingerprint` is a hex-encoded SHA-512 digest as defined by [RFC4648] and
   [RFC6234].
 
