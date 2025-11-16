@@ -177,8 +177,8 @@ Clients MAY send the `DELETE` subcommand to remove certificates from the list of
 pinned certificates.
 
 If the client includes a `fingerprint` parameter, only the pinned certificate
-that have this fingerprint may be deleted. Otherwise, all pinned certificates
-are requested for deletion.
+that has this fingerprint may be deleted. Otherwise, all pinned certificates are
+requested for deletion.
 
 The server MAY require the client to be authenticated using other means than
 SASL EXTERNAL before processing `DELETE` subcommands. In such case, it MUST
