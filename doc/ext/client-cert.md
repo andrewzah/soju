@@ -157,7 +157,7 @@ following keys are defined:
   pinned certificate. The value MUST follow the format of time values defined by
   the [server-time] extension.
 - `ip`: the IP of the last client that successfully authenticated using the
-  pinned certificate. The value MUST be either an `IP-literal` or an
+  pinned certificate. The value MUST be either an `IPv6address` or an
   `IPv4address` as defined by [RFC3986].
 
 If the `batch` capability was negotiated, the server MUST reply to a `LIST`
