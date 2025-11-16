@@ -73,7 +73,7 @@ The `CLIENTCERT` command sent by the server has one of the following formats:
 ```
 CLIENTCERT PIN <name>
 CLIENTCERT LIST <fingerprint> [key=value [key=value...]] <name>
-CLIENTCERT DELETE <fingerprint>
+CLIENTCERT DELETE [fingerprint]
 ```
 
 In the above listings, the parameters have the following formats:
