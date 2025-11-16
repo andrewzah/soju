@@ -101,7 +101,7 @@ authenticate through SASL EXTERNAL using the TLS authentication of the current
 connection may send the `PIN` subcommand.
 
 If the server cannot process the pin request, it MUST send a standard failure
-message with one of the following format:
+message with one of the following formats:
 
 - `FAIL CLIENTCERT NOCERT`: the server cannot authenticate the TLS client leaf
   certificate of the current TLS session, either because it is missing or for
@@ -115,7 +115,7 @@ subcommand to the client.
 
 The server MUST NOT fail on the sole reason that the `name` parameter is deemed
 invalid. Instead, it MUST reply with an accepted name. Client MUST NOT assume
-the `name` parameter from the server reply is the same as the one they sent.
+the `name` parameter from the server reply is the same as the one it sent.
 
 Once the server sends the `PIN` subcommand, and until the certificate
 fingerprint is deleted with the `DELETE` subcommand, the server SHOULD
@@ -189,7 +189,7 @@ FAIL CLIENTCERT REAUTH
 ```
 
 If the server fails to delete a pinned certificate for any other reason, it MUST
-send a standard warning message of the following format:
+send a standard failure message of the following format:
 
 ```
 FAIL CLIENTCERT DELETE [fingerprint]
