@@ -166,13 +166,8 @@ certificates is empty, the server SHOULD reply with an empty batch.
 
 ### `CLIENTCERT DELETE` subcommand
 
-When sent by clients, the `DELETE` subcommand has the following format:
-
-```
-CLIENTCERT DELETE [fingerprint]
-```
-
-When sent by servers, the `DELETE` subcommand has the following format:
+The `DELETE` subcommand has the following format for both the client and the
+server:
 
 ```
 CLIENTCERT DELETE [fingerprint]
