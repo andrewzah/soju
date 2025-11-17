@@ -825,7 +825,7 @@ func (s *Server) deleteExpiredMessages(ctx context.Context) error {
 
 	before := time.Now().Add(-messageExpiry)
 	if err := s.db.DeleteMessagesBefore(ctx, before); err != nil {
-		return fmt.Errorf("failed to delete expired messages: %w", err)
+		return err
 	}
 
 	s.Logger.Printf("deleted messages older than %v", before.Format(time.RFC3339))
