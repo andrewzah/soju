@@ -723,7 +723,13 @@ func (s *Server) disableInactiveUsersLoop() {
 	}
 }
 
+// messageExpiryLoop deletes expired messages if called, and then runs a loop
+// that deletes expired messages every 24 hours.
 func (s *Server) messageExpiryLoop() {
+	if err := s.deleteExpiredMessages(context.TODO()); err != nil {
+		s.Logger.Printf("failed to delete expired messages: %v", err)
+	}
+
 	ticker := time.NewTicker(24 * time.Hour)
 	defer ticker.Stop()
 
