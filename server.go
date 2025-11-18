@@ -820,7 +820,7 @@ func (s *Server) deleteExpiredMessages(ctx context.Context) error {
 		return nil
 	}
 
-	ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
+	ctx, cancel := context.WithTimeout(ctx, time.Minute)
 	defer cancel()
 
 	before := time.Now().Add(-messageExpiry)

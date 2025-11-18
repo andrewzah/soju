@@ -1334,9 +1334,6 @@ func (db *SqliteDB) ListMessages(ctx context.Context, networkID int64, name stri
 }
 
 func (db *SqliteDB) DeleteMessagesBefore(ctx context.Context, before time.Time) error {
-	ctx, cancel := context.WithTimeout(ctx, sqliteQueryTimeout)
-	defer cancel()
-
 	if _, err := db.db.ExecContext(ctx, "DELETE FROM Message WHERE time < ?", sqliteTime{before}); err != nil {
 		return err
 	}
