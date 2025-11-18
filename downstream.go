@@ -717,6 +717,20 @@ func (dc *downstreamConn) handleMessage(ctx context.Context, msg *irc.Message) e
 	ctx, cancel = context.WithTimeout(ctx, handleDownstreamMessageTimeout)
 	defer cancel()
 
+	// Prevent post-reg messages in QUIC 0-RTT payload.
+	if dc.registered {
+		if trusted, ok := dc.conn.conn.(Trustable); ok {
+			if err := trusted.Trusted(); err != nil {
+				dc.SendMessage(ctx, &irc.Message{
+					Command: "ERROR",
+					Params:  []string{fmt.Sprintf("Received post-registration message in untrusted connection: %v", err)},
+				})
+				dc.conn.Shutdown(ctx)
+				return nil
+			}
+		}
+	}
+
 	var labelCtx *downstreamLabelContext
 	if label, ok := msg.Tags["label"]; ok && dc.caps.IsEnabled("labeled-response") {
 		labelCtx = &downstreamLabelContext{label: label}

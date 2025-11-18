@@ -21,6 +21,10 @@ type Hostnamer interface {
 	Hostname() string
 }
 
+type Trustable interface {
+	Trusted() error
+}
+
 type hostnameAddr struct {
 	net.Addr
 	addr     string
@@ -57,6 +61,15 @@ func (q *quicConn) RemoteAddr() net.Addr {
 		Addr:     q.c.RemoteAddr(),
 		addr:     fmt.Sprintf("%v@%v", q.c.RemoteAddr(), q.StreamID()),
 		hostname: hostname,
+	}
+}
+
+func (q *quicConn) Trusted() error {
+	select {
+	case <-q.c.HandshakeComplete():
+		return nil
+	default:
+		return fmt.Errorf("QUIC handshake not complete")
 	}
 }
 

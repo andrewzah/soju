@@ -292,6 +292,7 @@ func main() {
 				KeepAlivePeriod:       downstreamKeepAlive,
 				MaxIdleTimeout:        downstreamKeepAlive + 30*time.Second,
 				MaxIncomingUniStreams: -1,
+				Allow0RTT:             true,
 			})
 			if err != nil {
 				log.Fatalf("failed to start listener on %q: %v", listen, err)
