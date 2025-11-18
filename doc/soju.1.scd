@@ -91,6 +91,8 @@ The following directives are supported:
 	  if omitted: 6667, host must be "localhost")
 	- _irc+insecure://[host][:port]_ listens with plain-text over TCP (default
 	  port if omitted: 6667)
+	- _quic://[host][:port]_ listens with TLS over QUIC (default port if
+	  omitted: 6697)
 	- _unix://<path>_ listens on a Unix domain socket
 	- _https://[host][:port]_ listens for HTTPS connections (default port: 443)
 	  and handles the following requests:

@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
 	"crypto/tls"
 	"flag"
 	"fmt"
@@ -21,6 +22,7 @@ import (
 	"github.com/pires/go-proxyproto"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
+	"github.com/quic-go/quic-go"
 
 	"codeberg.org/emersion/soju"
 	"codeberg.org/emersion/soju/auth"
@@ -268,6 +270,34 @@ func main() {
 			ln = proxyProtoListener(ln, srv)
 			go func() {
 				if err := srv.Serve(ln, srv.Handle); err != nil {
+					log.Printf("serving %q: %v", listen, err)
+				}
+			}()
+		case "quic":
+			if tlsCfg == nil {
+				log.Fatalf("failed to listen on %q: missing TLS configuration", listen)
+			}
+			addr := withDefaultPort(u.Host, "6697")
+			lp, err := net.ListenPacket("udp", addr)
+			if err != nil {
+				log.Fatalf("failed to start listener on %q: %v", listen, err)
+			}
+			cert := tlsCert.Load().(*tls.Certificate)
+			h := quic.StatelessResetKey(sha256.Sum256(cert.Certificate[0]))
+			tr := &quic.Transport{
+				Conn:              lp,
+				StatelessResetKey: &h,
+			}
+			ln, err := tr.Listen(tlsCfg, &quic.Config{
+				KeepAlivePeriod:       downstreamKeepAlive,
+				MaxIdleTimeout:        downstreamKeepAlive + 30*time.Second,
+				MaxIncomingUniStreams: -1,
+			})
+			if err != nil {
+				log.Fatalf("failed to start listener on %q: %v", listen, err)
+			}
+			go func() {
+				if err := srv.ServeQUIC(ln, srv.Handle); err != nil {
 					log.Printf("serving %q: %v", listen, err)
 				}
 			}()

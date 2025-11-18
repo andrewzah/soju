@@ -20,6 +20,7 @@ import (
 	"github.com/coder/websocket"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promauto"
+	"github.com/quic-go/quic-go"
 	"gopkg.in/irc.v4"
 
 	"codeberg.org/emersion/soju/auth"
@@ -178,7 +179,7 @@ type Server struct {
 	stopCh chan struct{}
 
 	lock      sync.Mutex
-	listeners map[net.Listener]struct{}
+	listeners map[io.Closer]struct{}
 	users     map[string]*user
 	shutdown  bool
 
@@ -202,7 +203,7 @@ func NewServer(db database.Database) *Server {
 	srv := &Server{
 		Logger:    NewLogger(log.Writer(), true),
 		db:        db,
-		listeners: make(map[net.Listener]struct{}),
+		listeners: make(map[io.Closer]struct{}),
 		users:     make(map[string]*user),
 		stopCh:    make(chan struct{}),
 	}
@@ -628,6 +629,42 @@ func (s *Server) HandleAdmin(ic ircConn) {
 				},
 			})
 		}
+	}
+}
+
+func (s *Server) ServeQUIC(ln *quic.Listener, handler func(ircConn)) error {
+	s.lock.Lock()
+	s.listeners[ln] = struct{}{}
+	s.lock.Unlock()
+
+	s.stopWG.Add(1)
+
+	defer func() {
+		s.lock.Lock()
+		delete(s.listeners, ln)
+		s.lock.Unlock()
+
+		s.stopWG.Done()
+	}()
+
+	for {
+		conn, err := ln.Accept(context.Background())
+		if errors.Is(err, quic.ErrServerClosed) {
+			return nil
+		} else if err != nil {
+			return fmt.Errorf("failed to accept connection: %v", err)
+		}
+
+		go func() {
+			for {
+				st, err := conn.AcceptStream(context.Background())
+				if err != nil {
+					s.Logger.Printf("listener %v: failed to accept stream: %v", ln.Addr(), err)
+					break
+				}
+				go handler(newNetIRCConn(newQuicConn(st, conn)))
+			}
+		}()
 	}
 }
 

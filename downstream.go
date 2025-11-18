@@ -409,7 +409,9 @@ func newDownstreamConn(srv *Server, ic ircConn, id uint64) *downstreamConn {
 		metadataSubs: map[string]bool{},
 		registration: new(downstreamRegistration),
 	}
-	if host, _, err := net.SplitHostPort(remoteAddr); err == nil {
+	if h, ok := ic.RemoteAddr().(Hostnamer); ok {
+		dc.hostname = h.Hostname()
+	} else if host, _, err := net.SplitHostPort(remoteAddr); err == nil {
 		dc.hostname = host
 	} else {
 		dc.hostname = remoteAddr

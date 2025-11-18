@@ -3,6 +3,7 @@ package soju
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"strings"
@@ -11,9 +12,53 @@ import (
 	"unicode"
 
 	"github.com/coder/websocket"
+	"github.com/quic-go/quic-go"
 	"golang.org/x/time/rate"
 	"gopkg.in/irc.v4"
 )
+
+type Hostnamer interface {
+	Hostname() string
+}
+
+type hostnameAddr struct {
+	net.Addr
+	addr     string
+	hostname string
+}
+
+func (h hostnameAddr) String() string {
+	return h.addr
+}
+
+func (h hostnameAddr) Hostname() string {
+	return h.hostname
+}
+
+type quicConn struct {
+	*quic.Stream
+	c *quic.Conn
+}
+
+func newQuicConn(st *quic.Stream, c *quic.Conn) *quicConn {
+	return &quicConn{Stream: st, c: c}
+}
+
+func (q *quicConn) LocalAddr() net.Addr {
+	return q.c.LocalAddr()
+}
+
+func (q *quicConn) RemoteAddr() net.Addr {
+	hostname := q.c.RemoteAddr().String()
+	if h, _, err := net.SplitHostPort(hostname); err == nil {
+		hostname = h
+	}
+	return hostnameAddr{
+		Addr:     q.c.RemoteAddr(),
+		addr:     fmt.Sprintf("%v@%v", q.c.RemoteAddr(), q.StreamID()),
+		hostname: hostname,
+	}
+}
 
 // ircConn is a generic IRC connection. It's similar to net.Conn but focuses on
 // reading and writing IRC messages.
