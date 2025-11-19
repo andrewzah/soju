@@ -159,8 +159,15 @@ CLIENTCERT LIST <fingerprint> [key=value [key=value...]]
 Clients MAY send the `LIST` subcommand to request the list of pinned certificate
 fingerprints associated with their account.
 
-The server replies to such request by sending one `LIST` subcommand per
-pinned certificate associated with the account the client is logged in.
+If the server cannot process such request, it MUST reply with a standard failure
+message with the following format:
+
+```
+FAIL CLIENTCERT LIST
+```
+
+Otherwise, the server replies to such request by sending one `LIST` subcommand
+per pinned certificate associated with the account the client is logged in.
 
 The server MAY send additional metadata associated with each certificate
 fingerprint in the form of additional `key=value` parameters after the
