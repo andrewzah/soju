@@ -83,6 +83,13 @@ In the above listings, the parameters have the following formats:
 - `fingerprint` is a hex-encoded SHA-512 digest as defined by [RFC4648] and
   [RFC6234].
 
+If the server receives a subcommand other than those listed above, it MUST reply
+with:
+
+```
+FAIL CLIENTCERT UNKNOWN_COMMAND
+```
+
 ### `CLIENTCERT PIN` subcommand
 
 The `PIN` subcommand has the following format when sent by the client:
