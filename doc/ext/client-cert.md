@@ -71,7 +71,7 @@ CLIENTCERT DELETE [fingerprint]
 The `CLIENTCERT` command sent by the server has one of the following formats:
 
 ```
-CLIENTCERT PIN <name>
+CLIENTCERT PIN
 CLIENTCERT LIST <fingerprint> [key=value [key=value...]]
 CLIENTCERT DELETE [fingerprint]
 ```
@@ -85,11 +85,16 @@ In the above listings, the parameters have the following formats:
 
 ### `CLIENTCERT PIN` subcommand
 
-The `PIN` subcommand has the following format for both the client and the
-server:
+The `PIN` subcommand has the following format when sent by the client:
 
 ```
 CLIENTCERT PIN <name>
+```
+
+The `PIN` subcommand has the following format when sent by the server:
+
+```
+CLIENTCERT PIN
 ```
 
 Clients that haven't authenticated using SASL EXTERNAL, and that are wishing to
@@ -111,8 +116,8 @@ subcommand to the client.
 
 The server MUST NOT fail on the sole reason that the `name` parameter is deemed
 invalid. Instead, it MUST reply with an accepted name. The client MUST NOT
-assume the `name` parameter from the server reply is the same as the one it
-sent.
+assume the pinned certificate will have the same `name` parameter in future
+`LIST` replies.
 
 Once the server sends the `PIN` subcommand, and until the certificate
 fingerprint is deleted with the `DELETE` subcommand, the server SHOULD
@@ -220,7 +225,7 @@ S: :server 900 macron macron!macron@macron.fr macron :You are now logged in as m
 S: :server 903 macron :SASL authentication successful
 
 C: CLIENTCERT PIN :senpai on linux!! 😊
-S: CLIENTCERT PIN :senpai on linux
+S: CLIENTCERT PIN
 
 C: CLIENTCERT LIST
 S: :server BATCH +ok client-cert
