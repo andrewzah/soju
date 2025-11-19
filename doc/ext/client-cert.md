@@ -114,6 +114,11 @@ message with one of the following formats:
 If the server successfully processed the pin request, it MUST send back a `PIN`
 subcommand to the client.
 
+The server SHOULD NOT change the name of the pinned certificate to the value of
+the `name` parameter if the certificate is already pinned. This is so that
+clients can send `PIN` subcommands unconditionally and not overwrite any name
+customization by previous `SETNAME`(???) commands.
+
 The server MUST NOT fail on the sole reason that the `name` parameter is deemed
 invalid. Instead, it MUST reply with an accepted name. The client MUST NOT
 assume the pinned certificate will have the same `name` parameter in future
