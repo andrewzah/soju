@@ -72,15 +72,12 @@ The `CLIENTCERT` command sent by the server has one of the following formats:
 
 ```
 CLIENTCERT PIN <name>
-CLIENTCERT LIST <fingerprint> [key=value [key=value...]] <name>
+CLIENTCERT LIST <fingerprint> [key=value [key=value...]]
 CLIENTCERT DELETE [fingerprint]
 ```
 
 In the above listings, the parameters have the following formats:
 
-- The length of the `name` parameter MUST be at least 1 and at most 64 bytes.
-  The `name` parameter MAY contain any byte allowed in a trailing IRC parameter
-  as defined by [Modern IRC].
 - `key=value` follows the format of `tag` defined by the [Message Tags]
   extension.
 - `fingerprint` is a hex-encoded SHA-512 digest as defined by [RFC4648] and
@@ -139,7 +136,7 @@ CLIENTCERT LIST
 When sent by servers, the `LIST` subcommand has the following format:
 
 ```
-CLIENTCERT LIST <fingerprint> [key=value [key=value...]] <name>
+CLIENTCERT LIST <fingerprint> [key=value [key=value...]]
 ```
 
 Clients MAY send the `LIST` subcommand to request the list of pinned certificate
@@ -149,10 +146,12 @@ The server replies to such request by sending one `LIST` subcommand per
 pinned certificate associated with the account the client is logged in.
 
 The server MAY send additional metadata associated with each certificate
-fingerprint in the form of additional `key=value` parameters between the
-`fingerprint` and the `name` parameters. Clients MUST ignore unknown keys. The
-following keys are defined:
+fingerprint in the form of additional `key=value` parameters after the
+`fingerprint` parameter. Clients MUST ignore unknown keys. The following keys
+are defined:
 
+- `name`: The name of the pinned certificate. The value MUST be at least 1 and
+  at most 64 bytes.
 - `time`: the time of the last successful authentication attempt using the
   pinned certificate. The value MUST follow the format of time values defined by
   the [server-time] extension.
@@ -232,9 +231,9 @@ S: CLIENTCERT PIN :senpai on linux
 
 C: CLIENTCERT LIST
 S: :server BATCH +ok client-cert
-S: @batch=ok CLIENTCERT LIST F70EC120E1603A58F5979A36221630D92AC75DBAEF8C205B5BB94463E1FBB73BB8E77172BB4CCC4B17FA9F7162AFA80F4E865798DF6CDE7F30E50B0362180E82 :senpai on linux
-S: @batch=ok CLIENTCERT LIST 27776A4894173B93D4E7D4896B9DD617E8132342D1D71CCC4AE341931C30F75EA26316D1C27308D014C034CFDDAFEF879B394439A83BD59C93C6F0CD2B0ADE42 time=2019-01-04T14:34:09.123Z ip=127.0.0.1 :Goguma on Android
-S: @batch=ok CLIENTCERT LIST 289C05BC123C3468300FB1205C52F21AB2EF76E77780904C60A82934B967DD719487074CF15D9C9541D3A36F00A1ED2EF4CFF126E7304FADEB1248810AB35020 ip=::1 time=2019-01-04T14:34:16.123Z :gamja at https://macron.gouv.fr/
+S: @batch=ok CLIENTCERT LIST F70EC120E1603A58F5979A36221630D92AC75DBAEF8C205B5BB94463E1FBB73BB8E77172BB4CCC4B17FA9F7162AFA80F4E865798DF6CDE7F30E50B0362180E82 name=senpai\son\slinux
+S: @batch=ok CLIENTCERT LIST 27776A4894173B93D4E7D4896B9DD617E8132342D1D71CCC4AE341931C30F75EA26316D1C27308D014C034CFDDAFEF879B394439A83BD59C93C6F0CD2B0ADE42 time=2019-01-04T14:34:09.123Z ip=127.0.0.1 name=Goguma\son\sAndroid
+S: @batch=ok CLIENTCERT LIST 289C05BC123C3468300FB1205C52F21AB2EF76E77780904C60A82934B967DD719487074CF15D9C9541D3A36F00A1ED2EF4CFF126E7304FADEB1248810AB35020 ip=::1 time=2019-01-04T14:34:16.123Z name=gamja\sat\shttps://macron.gouv.fr/
 S: :server BATCH -ok
 
 C: QUIT
