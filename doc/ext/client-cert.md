@@ -176,16 +176,9 @@ Clients MAY send the `DELETE` subcommand to remove certificates from the list of
 pinned certificates.
 
 If the client includes a `fingerprint` parameter, only the pinned certificate
-that has this fingerprint may be deleted. Otherwise, all pinned certificates are
-requested for deletion.
-
-The server MAY require the client to be authenticated using other means than
-SASL EXTERNAL before processing `DELETE` subcommands. In such case, it MUST
-reply with a standard failure message of the following format:
-
-```
-FAIL CLIENTCERT REAUTH
-```
+that has this fingerprint may be deleted. Otherwise, only the pinned certificate
+that has the fingerprint of the TLS client certificate of the current IRC
+connection is deleted.
 
 If the server fails to delete a pinned certificate for any other reason, it MUST
 send a standard failure message of the following format:
@@ -250,13 +243,6 @@ S: CAP * ACK :batch sasl draft/client-cert
 
 C: AUTHENTICATE EXTERNAL
 S: :server 900 macron macron!macron@macron.fr macron :You are now logged in as macron
-S: :server 903 macron :SASL authentication successful
-
-C: CLIENTCERT DELETE 27776A4894173B93D4E7D4896B9DD617E8132342D1D71CCC4AE341931C30F75EA26316D1C27308D014C034CFDDAFEF879B394439A83BD59C93C6F0CD2B0ADE42
-S: FAIL CLIENTCERT REAUTH
-C: AUTHENTICATE PLAIN
-S: AUTHENTICATE +
-C: AUTHENTICATE bWFjcm9uAGJnAGJyaWdpdGVqdG0=
 S: :server 903 macron :SASL authentication successful
 
 C: CLIENTCERT DELETE 27776A4894173B93D4E7D4896B9DD617E8132342D1D71CCC4AE341931C30F75EA26316D1C27308D014C034CFDDAFEF879B394439A83BD59C93C6F0CD2B0ADE42
