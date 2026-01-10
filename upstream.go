@@ -254,7 +254,7 @@ func connectToUpstream(ctx context.Context, network *network) (*upstreamConn, er
 
 	var netConn net.Conn
 	switch u.Scheme {
-	case "ircs":
+	case "ircs", "ircs+insecure":
 		addr := u.Host
 		host, _, err := net.SplitHostPort(u.Host)
 		if err != nil {
@@ -262,7 +262,27 @@ func connectToUpstream(ctx context.Context, network *network) (*upstreamConn, er
 			addr = u.Host + ":6697"
 		}
 
-		tlsConfig := &tls.Config{ServerName: host, NextProtos: []string{"irc"}}
+		tlsConfig := &tls.Config{ServerName: host}
+		if u.Scheme == "ircs" {
+			tlsConfig.NextProtos = []string{"irc"}
+		}
+		if u.Scheme == "ircs+insecure" {
+			tlsConfig.InsecureSkipVerify = true
+			tlsConfig.MinVersion = tls.VersionTLS10
+			tlsConfig.CipherSuites = []uint16{
+				tls.TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256,
+				tls.TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256,
+				tls.TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384,
+				tls.TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384,
+				tls.TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305,
+				tls.TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305,
+				// RSA cipher suites (required by some legacy servers)
+				tls.TLS_RSA_WITH_AES_128_GCM_SHA256,
+				tls.TLS_RSA_WITH_AES_256_GCM_SHA384,
+				tls.TLS_RSA_WITH_AES_128_CBC_SHA,
+				tls.TLS_RSA_WITH_AES_256_CBC_SHA,
+			}
+		}
 		if network.SASL.Mechanism == "EXTERNAL" {
 			if network.SASL.External.CertBlob == nil {
 				return nil, fmt.Errorf("missing certificate for authentication")
