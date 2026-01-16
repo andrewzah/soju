@@ -146,6 +146,7 @@ func loadConfig() (*config.Server, *soju.Config, error) {
 		HTTPOrigins:               raw.HTTPOrigins,
 		HTTPIngress:               raw.HTTPIngress,
 		AcceptProxyIPs:            raw.AcceptProxyIPs,
+		AcceptUnixProxyIP:         raw.AcceptUnixProxyIP,
 		MaxUserNetworks:           raw.MaxUserNetworks,
 		UpstreamUserIPs:           raw.UpstreamUserIPs,
 		DisableInactiveUsersDelay: raw.DisableInactiveUsersDelay,
@@ -479,6 +480,13 @@ func proxyProtoListener(ln net.Listener, srv *soju.Server) net.Listener {
 		Policy: func(upstream net.Addr) (proxyproto.Policy, error) {
 			tcpAddr, ok := upstream.(*net.TCPAddr)
 			if !ok {
+				_, ok := upstream.(*net.UnixAddr)
+				if !ok {
+					return proxyproto.IGNORE, nil
+				}
+				if srv.Config().AcceptUnixProxyIP {
+					return proxyproto.USE, nil
+				}
 				return proxyproto.IGNORE, nil
 			}
 			if srv.Config().AcceptProxyIPs.Contains(tcpAddr.IP) {
