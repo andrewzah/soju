@@ -251,16 +251,11 @@ The following directives are supported:
 
 	The duration is a positive decimal number followed by the unit "d"
 	(days). For instance, "30d" deletes messages with timestamps older than
-	30 days.
+	30 days. Messages are deleted once per day.
 
-	Messages are deleted once per day. For instance, "30d" will delete
-	messages older than 30 days.
-
-	Note: When enabling this directive on an existing installation, deleting
-	messages will not immediately free disk space when using _db sqlite_ and
-	_message-store db_, as SQLite does not automatically reclaim space. To
-	reclaim disk space, you need to manually run the _VACUUM_ command on the
-	database.
+	Note: When using _db sqlite_ and _message-store db_, SQLite does not
+	automatically reclaim disk space after deletion. Run _VACUUM_ manually
+	to reclaim space.
 
 	By default, messages are kept indefinitely.
 
