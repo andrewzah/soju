@@ -26,6 +26,7 @@ import (
 	"codeberg.org/emersion/soju/database"
 	"codeberg.org/emersion/soju/fileupload"
 	"codeberg.org/emersion/soju/identd"
+	"codeberg.org/emersion/soju/msgstore"
 )
 
 var (
@@ -824,11 +825,21 @@ func (s *Server) deleteExpiredMessages(ctx context.Context) error {
 	defer cancel()
 
 	before := time.Now().Add(-messageExpiry)
-	if err := s.db.DeleteMessagesBefore(ctx, before); err != nil {
-		return err
+
+	switch s.Config().MsgStore.Driver {
+	case "db":
+		if err := s.db.DeleteMessagesBefore(ctx, before); err != nil {
+			return fmt.Errorf("failed to delete expired messages from db: %w", err)
+		}
+	case "fs":
+		if err := msgstore.DeleteMessagesBefore(s.Config().MsgStore.Source, before); err != nil {
+			return fmt.Errorf("failed to delete expired messages from disk: %w", err)
+		}
+		if err := msgstore.CleanupEmptyDirs(s.Config().MsgStore.Source); err != nil {
+			s.Logger.Printf("failed to cleanup empty log directories: %v", err)
+		}
 	}
 
-	s.Logger.Printf("deleted messages older than %v", before.Format(time.RFC3339))
 	return nil
 }
 

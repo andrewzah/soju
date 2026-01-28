@@ -570,3 +570,83 @@ func isTimeBetween(t, start, end time.Time) bool {
 	}
 	return start.Before(t) && t.Before(end)
 }
+
+// DeleteMessagesBefore deletes log files with dates before the given cutoff date.
+func DeleteMessagesBefore(root string, before time.Time) error {
+	cutoff := before.Format("2006-01-02")
+
+	return filepath.Walk(root, func(path string, info os.FileInfo, err error) error {
+		if err != nil {
+			return err
+		}
+
+		// Skip directories
+		if info.IsDir() {
+			return nil
+		}
+
+		name := info.Name()
+
+		// Skip non-log files
+		if !strings.HasSuffix(name, ".log") {
+			return nil
+		}
+
+		// Extract date from filename
+		if len(name) < 10 {
+			return nil
+		}
+		fileDate := name[:10]
+
+		// Skip if file date is on or after cutoff
+		// ISO 8601 can be compared lexicographically
+		if cutoff <= fileDate {
+			return nil
+		}
+
+		// Otherwise delete the file
+		return os.Remove(path)
+	})
+}
+
+// CleanupEmptyDirs deletes empty directories under root.
+func CleanupEmptyDirs(root string) error {
+	var dirs []string
+
+	err := filepath.Walk(root, func(path string, info os.FileInfo, err error) error {
+		if err != nil {
+			return err
+		}
+
+		if info.IsDir() && path != root {
+			dirs = append(dirs, path)
+		}
+
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+
+	// Sort by path length descending as we only can delete empty directories, so we start with the deepest ones
+	sort.Slice(dirs, func(i, j int) bool {
+		return len(dirs[i]) > len(dirs[j])
+	})
+
+	// Remove empty directories
+	for _, dir := range dirs {
+		entries, err := os.ReadDir(dir)
+		if err != nil {
+			continue
+		}
+
+		// Skip non-empty
+		if len(entries) != 0 {
+			continue
+		}
+
+		_ = os.Remove(dir)
+	}
+
+	return nil
+}
