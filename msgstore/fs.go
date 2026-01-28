@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"sort"
@@ -575,17 +576,17 @@ func isTimeBetween(t, start, end time.Time) bool {
 func DeleteMessagesBefore(root string, before time.Time) error {
 	cutoff := before.Format("2006-01-02")
 
-	return filepath.Walk(root, func(path string, info os.FileInfo, err error) error {
+	return filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
 
 		// Skip directories
-		if info.IsDir() {
+		if d.IsDir() {
 			return nil
 		}
 
-		name := info.Name()
+		name := d.Name()
 
 		// Skip non-log files
 		if !strings.HasSuffix(name, ".log") {
@@ -613,12 +614,12 @@ func DeleteMessagesBefore(root string, before time.Time) error {
 func CleanupEmptyDirs(root string) error {
 	var dirs []string
 
-	err := filepath.Walk(root, func(path string, info os.FileInfo, err error) error {
+	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
 
-		if info.IsDir() && path != root {
+		if d.IsDir() && path != root {
 			dirs = append(dirs, path)
 		}
 
