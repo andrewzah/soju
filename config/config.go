@@ -85,10 +85,10 @@ type Server struct {
 	Auth       []Auth
 	FileUpload *FileUpload
 
-	HTTPOrigins       []string
-	HTTPIngress       string
-	AcceptProxyIPs    IPSet
-	AcceptUnixProxyIP bool
+	HTTPOrigins     []string
+	HTTPIngress     string
+	AcceptProxyIPs  IPSet
+	AcceptProxyUnix bool
 
 	MaxUserNetworks           int
 	UpstreamUserIPs           []*net.IPNet
@@ -138,7 +138,7 @@ func Load(filename string) (*Server, error) {
 		HTTPOrigin          []string `scfg:"http-origin"`
 		HTTPIngress         string   `scfg:"http-ingress"`
 		AcceptProxyIP       []string `scfg:"accept-proxy-ip"`
-		AcceptUnixProxyIP   string   `scfg:"accept-unix-proxy-ip"`
+		AcceptProxyUnix     string   `scfg:"accept-proxy-unix"`
 		MaxUserNetworks     int      `scfg:"max-user-networks"`
 		UpstreamUserIP      []string `scfg:"upstream-user-ip"`
 		DisableInactiveUser string   `scfg:"disable-inactive-user"`
@@ -256,12 +256,12 @@ func Load(filename string) (*Server, error) {
 		}
 		srv.AcceptProxyIPs = append(srv.AcceptProxyIPs, n)
 	}
-	if raw.AcceptUnixProxyIP != "" {
-		b, err := strconv.ParseBool(raw.AcceptUnixProxyIP)
+	if raw.AcceptProxyUnix != "" {
+		b, err := strconv.ParseBool(raw.AcceptProxyUnix)
 		if err != nil {
-			return nil, fmt.Errorf("directive accept-unix-proxy-ip: %v", err)
+			return nil, fmt.Errorf("directive accept-proxy-unix: %v", err)
 		}
-		srv.AcceptUnixProxyIP = b
+		srv.AcceptProxyUnix = b
 	}
 	srv.MaxUserNetworks = raw.MaxUserNetworks
 	var hasIPv4, hasIPv6 bool
