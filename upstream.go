@@ -49,6 +49,7 @@ var permanentUpstreamCaps = map[string]bool{
 	"draft/account-registration": true,
 	"draft/extended-monitor":     true,
 	"draft/message-redaction":    true,
+	"draft/multiline":            true,
 }
 
 // storableMessageTags is the static list of message tags that will cause
@@ -641,7 +642,6 @@ func (uc *upstreamConn) handleMessage(ctx context.Context, msg *irc.Message) err
 			batchLabel = true
 			label = msgBatch.Label
 		}
-		delete(msg.Tags, "batch")
 	}
 
 	downstreamID, downstreamLabel, err := uc.parseLabel(label)
@@ -651,9 +651,9 @@ func (uc *upstreamConn) handleMessage(ctx context.Context, msg *irc.Message) err
 	if downstreamID != 0 {
 		if batchLabel {
 			// label comes from batch, send the message as part of that batch
+			// messages within a batch don't get a label
 			uc.forEachDownstreamByID(downstreamID, func(dc *downstreamConn) {
 				ctx = downstreamLabelContextWith(ctx, dc.id, &downstreamLabelContext{
-					label: downstreamLabel,
 					batch: batchName,
 				})
 			})
@@ -676,7 +676,7 @@ func (uc *upstreamConn) handleMessage(ctx context.Context, msg *irc.Message) err
 		msg.Prefix = uc.serverPrefix
 	}
 
-	if !isNumeric(msg.Command) {
+	if !isNumeric(msg.Command) && msg.Tags["batch"] == "" {
 		t, err := time.Parse(xirc.ServerTimeLayout, string(msg.Tags["time"]))
 		if err != nil {
 			t = time.Now()
@@ -1126,10 +1126,11 @@ func (uc *upstreamConn) handleMessage(ctx context.Context, msg *irc.Message) err
 
 		uc.forwardMsgByID(ctx, downstreamID, msg)
 	case "BATCH":
-		var tag string
+		var tag, target string
 		if err := parseMessageParams(msg, &tag); err != nil {
 			return err
 		}
+		var batch upstreamBatch
 
 		if strings.HasPrefix(tag, "+") {
 			tag = tag[1:]
@@ -1144,50 +1145,41 @@ func (uc *upstreamConn) handleMessage(ctx context.Context, msg *irc.Message) err
 			if label == "" && msgBatch != nil {
 				label = msgBatch.Label
 			}
-			uc.batches[tag] = upstreamBatch{
+			batch = upstreamBatch{
 				Type:   batchType,
 				Params: msg.Params[2:],
 				Outer:  msgBatch,
 				Label:  label,
 			}
-			if downstreamID != 0 && downstreamLabel != "" {
-				uc.forEachDownstreamByID(downstreamID, func(dc *downstreamConn) {
-					if labelCtx := downstreamLabelContextFrom(ctx, dc.id); labelCtx != nil {
-						labelCtx.label = ""
-					}
-					dc.SendMessage(ctx, &irc.Message{
-						Prefix:  uc.srv.prefix(),
-						Command: "BATCH",
-						Params:  msg.Params,
-						Tags: irc.Tags{
-							"label": downstreamLabel,
-						},
-					})
-				})
-			}
+			uc.batches[tag] = batch
 		} else if strings.HasPrefix(tag, "-") {
 			tag = tag[1:]
-			if _, ok := uc.batches[tag]; !ok {
+			var ok bool
+			if batch, ok = uc.batches[tag]; !ok {
 				return fmt.Errorf("unknown BATCH reference tag: %q", tag)
 			}
-			label := uc.batches[tag].Label
 			delete(uc.batches, tag)
 
-			// BATCH - does not have @label/@batch attached to it, so downstreamID is empty.
-			// extract it back from the batch struct.
-			downstreamID, downstreamLabel, err := uc.parseLabel(label)
-			if downstreamID != 0 && downstreamLabel != "" && err == nil {
-				uc.forEachDownstreamByID(downstreamID, func(dc *downstreamConn) {
-					dc.SendMessage(ctx, &irc.Message{
-						Prefix:  uc.srv.prefix(),
-						Command: "BATCH",
-						Params:  msg.Params,
-					})
-				})
-			}
 		} else {
 			return fmt.Errorf("unexpected BATCH reference tag: missing +/- prefix: %q", tag)
 		}
+
+		switch batch.Type {
+		case "draft/multiline":
+			if len(batch.Params) < 1 {
+				return newNeedMoreParamsError(msg.Command)
+			}
+			target = batch.Params[0]
+		}
+		ch := uc.network.channels.Get(target)
+		if ch != nil {
+			if ch.Detached {
+				uc.handleDetachedMessage(ctx, ch, msg)
+				return nil
+			}
+		}
+
+		uc.produce(ctx, target, msg, downstreamID)
 	case "NICK":
 		var newNick string
 		if err := parseMessageParams(msg, &newNick); err != nil {
@@ -2221,6 +2213,10 @@ func (uc *upstreamConn) SendMessage(ctx context.Context, msg *irc.Message) {
 
 func (uc *upstreamConn) SendMessageLabeled(ctx context.Context, downstreamID uint64, msg *irc.Message) {
 	var label string
+	if msg.Tags["label"] == "" && msg.Tags["batch"] != "" {
+		// we shouldn't add a label to a message in a batch. Only the batch command should receive a label.
+		goto send
+	}
 	if labelCtx := downstreamLabelContextFrom(ctx, downstreamID); labelCtx != nil {
 		if labelCtx.pendingMsg != nil || labelCtx.batch != "" {
 			panic("called both downstreamConn.SendMessage and upstreamConn.SendMessage with the same label")
@@ -2235,6 +2231,7 @@ func (uc *upstreamConn) SendMessageLabeled(ctx context.Context, downstreamID uin
 		msg.Tags["label"] = fmt.Sprintf("sd-%d-%d-%s", downstreamID, uc.nextLabelID, label)
 		uc.nextLabelID++
 	}
+send:
 	uc.SendMessage(ctx, msg)
 }
 

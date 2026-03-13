@@ -286,6 +286,7 @@ var passthroughDownstreamCaps = map[string]string{
 
 	"draft/extended-monitor":  "",
 	"draft/message-redaction": "",
+	"draft/multiline":         "max-bytes=512,max-lines=1",
 }
 
 // permanentIsupport is the set of ISUPPORT tokens that are always passed
@@ -331,6 +332,10 @@ var passthroughIsupport = map[string]bool{
 	"WHOX":          true,
 
 	"draft/ICON": true,
+}
+
+var passthroughTags = map[string]bool{
+	"batch": true,
 }
 
 type saslPlain struct {
@@ -1284,19 +1289,27 @@ func (dc *downstreamConn) updateSupportedCaps(ctx context.Context) {
 		dc.unsetSupportedCap(ctx, "sasl")
 	}
 
-	if uc := dc.upstream(); uc != nil && uc.caps.IsEnabled("draft/account-registration") {
-		// Strip "before-connect", because we require downstreams to be fully
-		// connected before attempting account registration.
-		values := strings.Split(uc.caps.Available["draft/account-registration"], ",")
-		for i, v := range values {
-			if v == "before-connect" {
-				values = append(values[:i], values[i+1:]...)
-				break
+	if uc := dc.upstream(); uc != nil {
+		if uc.caps.IsEnabled("draft/account-registration") {
+			// Strip "before-connect", because we require downstreams to be fully
+			// connected before attempting account registration.
+			values := strings.Split(uc.caps.Available["draft/account-registration"], ",")
+			for i, v := range values {
+				if v == "before-connect" {
+					values = append(values[:i], values[i+1:]...)
+					break
+				}
 			}
+			dc.setSupportedCap(ctx, "draft/account-registration", strings.Join(values, ","))
+		} else {
+			dc.unsetSupportedCap(ctx, "draft/account-registration")
 		}
-		dc.setSupportedCap(ctx, "draft/account-registration", strings.Join(values, ","))
-	} else {
-		dc.unsetSupportedCap(ctx, "draft/account-registration")
+
+		if val := uc.caps.Available["draft/multiline"]; uc.caps.IsEnabled("draft/multiline") {
+			dc.setSupportedCap(ctx, "draft/multiline", val)
+		} else {
+			dc.unsetSupportedCap(ctx, "draft/multiline")
+		}
 	}
 
 	if _, ok := dc.user.msgStore.(msgstore.ChatHistoryStore); ok && dc.network != nil {
@@ -2645,6 +2658,11 @@ func (dc *downstreamConn) handleMessageRegistered(ctx context.Context, msg *irc.
 		}
 
 		tags := copyClientTags(msg.Tags)
+		for k, v := range msg.Tags {
+			if passthroughTags[k] {
+				tags[k] = v
+			}
+		}
 
 		targets := strings.Split(targetsStr, ",")
 		if len(targets) > 1 {
@@ -3846,6 +3864,31 @@ func (dc *downstreamConn) handleMessageRegistered(ctx context.Context, msg *irc.
 				Params:  []string{"WEBPUSH", "INVALID_PARAMS", subcommand, "Unknown command"},
 			}}
 		}
+	case "BATCH":
+		var tag string
+		if err := parseMessageParams(msg, &tag); err != nil {
+			return err
+		}
+
+		uc := dc.upstream()
+		if uc == nil {
+			return ircError{&irc.Message{
+				Command: irc.ERR_UNKNOWNCOMMAND,
+				Params:  []string{"*", msg.Command, "Disconnected from upstream network"},
+			}}
+		}
+
+		if strings.HasPrefix(tag, "+") {
+			uc.SendMessageLabeled(ctx, dc.id, msg)
+		} else if strings.HasPrefix(tag, "-") {
+			uc.SendMessage(ctx, msg)
+		} else {
+			return ircError{&irc.Message{
+				Command: "FAIL",
+				Params:  []string{msg.Command, "INVALID_REFTAG", tag, "Invalid reference tag"},
+			}}
+		}
+
 	default:
 		dc.logger.Debugf("unhandled message: %v", msg)
 
