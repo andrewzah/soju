@@ -14,92 +14,120 @@ func TestDeleteMessagesBefore(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// File before the cutoff date, SHOULD be deleted
+	// Add a log file older than the cutoff which should be deleted
 	beforeFile := filepath.Join(entityDir, "2020-01-01.log")
 
-	// File with exact cutoff date, should NOT be deleted
+	// Add a log file on the cutoff date which should be kept
 	cutoffFile := filepath.Join(entityDir, "2026-01-15.log")
 
-	// Another file, after the cutoff date, should NOT be deleted
+	// Add a newer log file after the cutoff which should be kept
 	afterFile := filepath.Join(entityDir, "2026-01-16.log")
 
-	// File far in the future, should NOT be deleted
+	// Add a future log file which should also be kept
 	futureFile := filepath.Join(entityDir, "2030-12-31.log")
 
-	// Non-log file, should NOT be deleted
+	// Add a non-log file to ensure only log files are considered
 	nonLogFile := filepath.Join(entityDir, "2020-01-01.txt")
 
+	// Write all test files
 	for _, f := range []string{beforeFile, cutoffFile, afterFile, futureFile, nonLogFile} {
 		if err := os.WriteFile(f, []byte("test"), 0o640); err != nil {
 			t.Fatal(err)
 		}
 	}
 
+	// Delete files before the cutoff date
 	before := time.Date(2026, 1, 15, 0, 0, 0, 0, time.UTC)
 	if err := DeleteMessagesBefore(root, before); err != nil {
 		t.Fatal(err)
 	}
 
+	// Verify the old log file was removed
 	if _, err := os.Stat(beforeFile); !os.IsNotExist(err) {
 		t.Error("expected old file to be deleted")
 	}
 
+	// Verify the cutoff-date log file was kept
 	if _, err := os.Stat(cutoffFile); err != nil {
 		t.Error("expected cutoff date file to still exist")
 	}
 
+	// Verify the newer log file was kept
 	if _, err := os.Stat(afterFile); err != nil {
 		t.Error("expected recent file to still exist")
 	}
 
+	// Verify the future log file was kept
 	if _, err := os.Stat(futureFile); err != nil {
 		t.Error("expected future file to still exist")
 	}
 
+	// Verify non-log files were kept
 	if _, err := os.Stat(nonLogFile); err != nil {
 		t.Error("expected non-log file to still exist")
 	}
+
+	// Verify the directory remains because it still contains files
+	if _, err := os.Stat(entityDir); err != nil {
+		t.Error("expected directory with remaining files to still exist")
+	}
 }
 
-func TestCleanupEmptyDirs(t *testing.T) {
+func TestDeleteMessagesBeforeCleansUpEmptyDirs(t *testing.T) {
 	root := t.TempDir()
-
-	// Create nested empty directories
-	emptyNested := filepath.Join(root, "user1", "network1", "empty")
-	if err := os.MkdirAll(emptyNested, 0o750); err != nil {
+	emptyDir := filepath.Join(root, "user1", "network1", "channel")
+	if err := os.MkdirAll(emptyDir, 0o750); err != nil {
 		t.Fatal(err)
 	}
 
-	// Create nested directory with a file
+	// Add an expired log file so the directory becomes empty after deletion
+	expiredFile := filepath.Join(emptyDir, "2020-01-01.log")
+	if err := os.WriteFile(expiredFile, []byte("test"), 0o640); err != nil {
+		t.Fatal(err)
+	}
+
+	// Create another directory with a newer log file that should be kept
 	nonEmptyDir := filepath.Join(root, "user2", "network2", "channel")
 	if err := os.MkdirAll(nonEmptyDir, 0o750); err != nil {
 		t.Fatal(err)
 	}
-	keepFile := filepath.Join(nonEmptyDir, "2025-01-01.log")
+	keepFile := filepath.Join(nonEmptyDir, "2026-01-16.log")
 	if err := os.WriteFile(keepFile, []byte("test"), 0o640); err != nil {
 		t.Fatal(err)
 	}
 
-	if err := CleanupEmptyDirs(root); err != nil {
+	// Delete files before the cutoff date
+	before := time.Date(2026, 1, 15, 0, 0, 0, 0, time.UTC)
+	if err := DeleteMessagesBefore(root, before); err != nil {
 		t.Fatal(err)
 	}
 
-	if _, err := os.Stat(emptyNested); !os.IsNotExist(err) {
+	// Verify the expired file was removed
+	if _, err := os.Stat(expiredFile); !os.IsNotExist(err) {
+		t.Error("expected expired file to be deleted")
+	}
+
+	// Verify the directory with expired file was removed once it became empty
+	if _, err := os.Stat(emptyDir); !os.IsNotExist(err) {
 		t.Error("expected empty nested directory to be removed")
 	}
 
+	// Verify empty parent directories are also removed
 	if _, err := os.Stat(filepath.Join(root, "user1")); !os.IsNotExist(err) {
 		t.Error("expected empty parent directory to be removed")
 	}
 
+	// Verify the directory with a remaining log file still exists
 	if _, err := os.Stat(nonEmptyDir); err != nil {
 		t.Error("expected non-empty directory to still exist")
 	}
 
+	// Verify the non-expired log file still exists
 	if _, err := os.Stat(keepFile); err != nil {
 		t.Error("expected file in non-empty directory to still exist")
 	}
 
+	// Verify the root directory itself is never removed
 	if _, err := os.Stat(root); err != nil {
 		t.Error("expected root directory to still exist")
 	}

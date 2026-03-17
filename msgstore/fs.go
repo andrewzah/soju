@@ -576,7 +576,7 @@ func isTimeBetween(t, start, end time.Time) bool {
 func DeleteMessagesBefore(root string, before time.Time) error {
 	cutoff := before.Format("2006-01-02")
 
-	return filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
@@ -608,10 +608,15 @@ func DeleteMessagesBefore(root string, before time.Time) error {
 		// Otherwise delete the file
 		return os.Remove(path)
 	})
+	if err != nil {
+		return err
+	}
+
+	return cleanupEmptyDirs(root)
 }
 
-// CleanupEmptyDirs deletes empty directories under root.
-func CleanupEmptyDirs(root string) error {
+// cleanupEmptyDirs deletes empty directories under root.
+func cleanupEmptyDirs(root string) error {
 	var dirs []string
 
 	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
