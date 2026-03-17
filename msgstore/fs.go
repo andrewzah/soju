@@ -617,42 +617,54 @@ func DeleteMessagesBefore(root string, before time.Time) error {
 
 // cleanupEmptyDirs deletes empty directories under root.
 func cleanupEmptyDirs(root string) error {
-	var dirs []string
+	// Recursively delete empty directories, but keep the root directory even if it's empty
+	_, err := cleanupEmptyDirsRecursively(root, true)
+	return err
+}
 
-	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-
-		if d.IsDir() && path != root {
-			dirs = append(dirs, path)
-		}
-
-		return nil
-	})
+// cleanupEmptyDirsRecursively deletes empty directories under dir, and returns whether dir is empty after cleanup
+func cleanupEmptyDirsRecursively(dir string, keep bool) (bool, error) {
+	f, err := os.Open(dir)
 	if err != nil {
-		return err
+		return false, err
 	}
+	defer f.Close()
 
-	// Sort by path length descending as we only can delete empty directories, so we start with the deepest ones
-	sort.Slice(dirs, func(i, j int) bool {
-		return len(dirs[i]) > len(dirs[j])
-	})
-
-	// Remove empty directories
-	for _, dir := range dirs {
-		entries, err := os.ReadDir(dir)
-		if err != nil {
-			continue
+	// Assume the directory is empty until we find a non-directory entry
+	empty := true
+	for {
+		// Read directory entries in batches to avoid buffering large directories
+		entries, err := f.ReadDir(64)
+		if err != nil && err != io.EOF {
+			return false, err
 		}
 
-		// Skip non-empty
-		if len(entries) != 0 {
-			continue
+		for _, entry := range entries {
+			if !entry.IsDir() {
+				empty = false
+				continue
+			}
+
+			entryEmpty, err := cleanupEmptyDirsRecursively(filepath.Join(dir, entry.Name()), false)
+			if err != nil {
+				return false, err
+			}
+
+			// the current directory is only empty if all subdirectories are empty
+			empty = empty && entryEmpty
 		}
 
-		_ = os.Remove(dir)
+		// f.ReadDir returns io.EOF at the end of the directory, break the loop
+		if err == io.EOF {
+			break
+		}
 	}
 
-	return nil
+	if empty && !keep {
+		if err := os.Remove(dir); err != nil {
+			return false, err
+		}
+	}
+
+	return empty, nil
 }
