@@ -3,6 +3,7 @@ package msgstore
 import (
 	"bufio"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"io/fs"
@@ -19,6 +20,8 @@ import (
 	"codeberg.org/emersion/soju/msgstore/znclog"
 	"codeberg.org/emersion/soju/xirc"
 )
+
+var ErrCleanup = errors.New("msgstore cleanup error")
 
 const (
 	fsMessageStoreMaxFiles = 20
@@ -612,7 +615,11 @@ func DeleteMessagesBefore(root string, before time.Time) error {
 		return err
 	}
 
-	return cleanupEmptyDirs(root)
+	if err := cleanupEmptyDirs(root); err != nil {
+		return fmt.Errorf("%w: %w", ErrCleanup, err)
+	}
+
+	return nil
 }
 
 // cleanupEmptyDirs deletes empty directories under root.
@@ -626,17 +633,20 @@ func cleanupEmptyDirs(root string) error {
 func cleanupEmptyDirsRecursively(dir string, keep bool) (bool, error) {
 	f, err := os.Open(dir)
 	if err != nil {
-		return false, err
+		return false, fmt.Errorf("failed to open %q: %w", dir, err)
 	}
 	defer f.Close()
 
 	// Assume the directory is empty until we find a non-directory entry
 	empty := true
+	var errs []error
 	for {
 		// Read directory entries in batches to avoid buffering large directories
 		entries, err := f.ReadDir(64)
 		if err != nil && err != io.EOF {
-			return false, err
+			errs = append(errs, fmt.Errorf("failed to read %q: %w", dir, err))
+			empty = false
+			break
 		}
 
 		for _, entry := range entries {
@@ -647,7 +657,9 @@ func cleanupEmptyDirsRecursively(dir string, keep bool) (bool, error) {
 
 			entryEmpty, err := cleanupEmptyDirsRecursively(filepath.Join(dir, entry.Name()), false)
 			if err != nil {
-				return false, err
+				errs = append(errs, err)
+				empty = false
+				continue
 			}
 
 			// the current directory is only empty if all subdirectories are empty
@@ -662,9 +674,10 @@ func cleanupEmptyDirsRecursively(dir string, keep bool) (bool, error) {
 
 	if empty && !keep {
 		if err := os.Remove(dir); err != nil {
-			return false, err
+			errs = append(errs, fmt.Errorf("failed to remove %q: %w", dir, err))
+			empty = false
 		}
 	}
 
-	return empty, nil
+	return empty, errors.Join(errs...)
 }

@@ -1,6 +1,7 @@
 package msgstore
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -138,5 +139,42 @@ func TestDeleteMessagesBeforeCleansUpEmptyDirs(t *testing.T) {
 	// Verify the root directory itself is never removed
 	if _, err := os.Stat(root); err != nil {
 		t.Error("expected root directory to still exist")
+	}
+}
+
+func TestDeleteMessagesBeforeReportsCleanupErrors(t *testing.T) {
+	root := t.TempDir()
+	emptyDir := filepath.Join(root, "user1", "network1", "channel")
+	if err := os.MkdirAll(emptyDir, 0o750); err != nil {
+		t.Fatal(err)
+	}
+
+	expiredFile := filepath.Join(emptyDir, "2020-01-01.log")
+	if err := os.WriteFile(expiredFile, []byte("test"), 0o640); err != nil {
+		t.Fatal(err)
+	}
+
+	blockedDir := filepath.Join(root, "user1", "network1")
+	if err := os.Chmod(blockedDir, 0o550); err != nil {
+		t.Fatal(err)
+	}
+	defer os.Chmod(blockedDir, 0o750)
+
+	before := time.Date(2026, 1, 15, 0, 0, 0, 0, time.UTC)
+	err := DeleteMessagesBefore(root, before)
+	if err == nil {
+		t.Fatal("expected cleanup error")
+	}
+
+	if !errors.Is(err, ErrCleanup) {
+		t.Fatalf("expected cleanup error, got %v", err)
+	}
+
+	if _, err := os.Stat(expiredFile); !os.IsNotExist(err) {
+		t.Error("expected expired file to be deleted")
+	}
+
+	if _, err := os.Stat(emptyDir); err != nil {
+		t.Error("expected empty directory to remain when cleanup fails")
 	}
 }

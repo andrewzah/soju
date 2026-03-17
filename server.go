@@ -833,6 +833,10 @@ func (s *Server) deleteExpiredMessages(ctx context.Context) error {
 		}
 	case "fs":
 		if err := msgstore.DeleteMessagesBefore(s.Config().MsgStore.Source, before); err != nil {
+			if errors.Is(err, msgstore.ErrCleanup) {
+				s.Logger.Printf("failed to cleanup empty log directories: %v", err)
+				break
+			}
 			return fmt.Errorf("failed to delete expired messages from disk: %w", err)
 		}
 	}
