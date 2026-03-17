@@ -16,24 +16,32 @@ func TestDeleteMessagesBefore(t *testing.T) {
 
 	// Add a log file older than the cutoff which should be deleted
 	beforeFile := filepath.Join(entityDir, "2020-01-01.log")
+	if err := os.WriteFile(beforeFile, []byte("test"), 0o640); err != nil {
+		t.Fatal(err)
+	}
 
 	// Add a log file on the cutoff date which should be kept
 	cutoffFile := filepath.Join(entityDir, "2026-01-15.log")
+	if err := os.WriteFile(cutoffFile, []byte("test"), 0o640); err != nil {
+		t.Fatal(err)
+	}
 
 	// Add a newer log file after the cutoff which should be kept
 	afterFile := filepath.Join(entityDir, "2026-01-16.log")
+	if err := os.WriteFile(afterFile, []byte("test"), 0o640); err != nil {
+		t.Fatal(err)
+	}
 
 	// Add a future log file which should also be kept
 	futureFile := filepath.Join(entityDir, "2030-12-31.log")
+	if err := os.WriteFile(futureFile, []byte("test"), 0o640); err != nil {
+		t.Fatal(err)
+	}
 
 	// Add a non-log file to ensure only log files are considered
 	nonLogFile := filepath.Join(entityDir, "2020-01-01.txt")
-
-	// Write all test files
-	for _, f := range []string{beforeFile, cutoffFile, afterFile, futureFile, nonLogFile} {
-		if err := os.WriteFile(f, []byte("test"), 0o640); err != nil {
-			t.Fatal(err)
-		}
+	if err := os.WriteFile(nonLogFile, []byte("test"), 0o640); err != nil {
+		t.Fatal(err)
 	}
 
 	// Delete files before the cutoff date
