@@ -88,9 +88,12 @@ implementation-defined defaults.
 
 Clients MUST specify at least the `host` attribute.
 
-If the client doesn't specify the `tls` attribute, the server SHOULD use the
-default `1`. If the client doesn't specify the `port` attribute, the server
-SHOULD use the default `6697` if `tls=1` or `6667` if `tls=0`.
+- If the client doesn't specify the `tls` attribute, the server SHOULD use the
+  default `1`.
+- If the client doesn't specify the `port` attribute, the server SHOULD use the
+  default `6697` if `tls=1` or `6667` if `tls=0`.
+- If the client doesn't specify the `enabled` attribute, the server SHOULD use
+  the default `1`.
 
 On success, the server replies with:
 
@@ -232,6 +235,7 @@ Bouncers MUST recognise the following network attributes:
 * `username`: the username to use during registration.
 * `realname`: the realname to use during registration.
 * `pass`: the server password (PASS) to use during registration.
+* `enabled`: `1` if the network is enabled, `0` if the network is disabled.
 
 Bouncers MAY recognise the following network attributes:
 * `error` (read-only): a human-readable short text describing an error with the current network.

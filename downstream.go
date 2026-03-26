@@ -120,9 +120,15 @@ func getNetworkAttrs(network *network) irc.Tags {
 		state = "connected"
 	}
 
+	enabled := "0"
+	if network.Enabled {
+		enabled = "1"
+	}
+
 	attrs := irc.Tags{
 		"name":     network.GetName(),
 		"state":    state,
+		"enabled":  enabled,
 		"nickname": database.GetNick(&network.user.User, &network.Network),
 	}
 
@@ -181,6 +187,8 @@ func updateNetworkAttrs(record *database.Network, attrs irc.Tags, subcommand str
 			record.Realname = s
 		case "pass":
 			record.Pass = s
+		case "enabled":
+			record.Enabled = s != "0"
 		default:
 			return ircError{&irc.Message{
 				Command: "FAIL",
