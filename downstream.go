@@ -1926,9 +1926,9 @@ func (dc *downstreamConn) relayDetachedMessage(ctx context.Context, net *network
 	sender := msg.Prefix.Name
 	target, text := msg.Params[0], msg.Params[1]
 	if net.isHighlight(msg) {
-		sendServiceNOTICE(ctx, dc, fmt.Sprintf("highlight in %v: <%v> %v", target, sender, text))
+		sendServiceNOTICE(ctx, dc, fmt.Sprintf("highlight in %v : <%v> %v", target, sender, text))
 	} else {
-		sendServiceNOTICE(ctx, dc, fmt.Sprintf("message in %v: <%v> %v", target, sender, text))
+		sendServiceNOTICE(ctx, dc, fmt.Sprintf("message in %v : <%v> %v", target, sender, text))
 	}
 }
 
