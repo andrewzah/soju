@@ -247,7 +247,7 @@ func main() {
 		case "unix":
 			path := u.Host + u.Path
 			listenAndServeIRC(srv, listen, "unix", path, nil)
-			if err := os.Chmod(path, 0775); err != nil {
+			if err := os.Chmod(path, 0666); err != nil {
 				log.Printf("failed to chmod Unix IRC socket: %v", err)
 			}
 		case "unix+admin":
@@ -279,7 +279,7 @@ func main() {
 		case "ws+unix":
 			path := u.Host + u.Path
 			httpSrv := listenAndServeHTTP(srv, listen, "unix", path, nil)
-			if err := os.Chmod(path, 0775); err != nil {
+			if err := os.Chmod(path, 0666); err != nil {
 				log.Printf("failed to chmod Unix WS socket: %v", err)
 			}
 			httpServers = append(httpServers, httpSrv)
@@ -345,7 +345,7 @@ func main() {
 		case "http+unix":
 			path := u.Host + u.Path
 			httpSrv := listenAndServeHTTP(httpMux, listen, "unix", path, nil)
-			if err := os.Chmod(path, 0775); err != nil {
+			if err := os.Chmod(path, 0666); err != nil {
 				log.Printf("failed to chmod Unix HTTP socket: %v", err)
 			}
 			httpServers = append(httpServers, httpSrv)
