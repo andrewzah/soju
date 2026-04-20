@@ -261,8 +261,8 @@ func (net *network) runConn(ctx context.Context) error {
 		} else {
 			uc.SendMessage(ctx, m)
 			select {
-				case <-ctx.Done():
-				case <-time.After(10 * time.Second):
+			case <-ctx.Done():
+			case <-time.After(10 * time.Second):
 			}
 		}
 	}
