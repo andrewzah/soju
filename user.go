@@ -260,6 +260,10 @@ func (net *network) runConn(ctx context.Context) error {
 			uc.logger.Printf("failed to parse connect command %q: %v", command, err)
 		} else {
 			uc.SendMessage(ctx, m)
+			select {
+				case <-ctx.Done():
+				case <-time.After(10 * time.Second):
+			}
 		}
 	}
 
