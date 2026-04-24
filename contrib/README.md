@@ -19,8 +19,10 @@ supported.
   - [chathistorysync]: A synchronization tool for IRC chat history
   - [Convoyeur]: IRCv3 FILEHOST extension adapter to external file upload services
   - [s3ju]: Upload plugin for s3-compatible storage
+  - [docker-soju]: rootless dockerized soju/gamja stack
 - [Hosted instances](hosted.md)
 
 [chathistorysync]: https://codeberg.org/emersion/chathistorysync
 [Convoyeur]: https://codeberg.org/classabbyamp/convoyeur
 [s3ju]: https://taavi.wtf/software/s3ju
+[docker-soju]: https://codeberg.org/gigirassy/docker-soju
