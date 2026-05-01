@@ -3192,9 +3192,9 @@ func (dc *downstreamConn) handleMessageRegistered(ctx context.Context, msg *irc.
 		case "BEFORE":
 			history, err = store.LoadBeforeTime(ctx, bounds[0], time.Time{}, &options)
 		case "LATEST":
-			history, err = store.LoadBeforeTime(ctx, time.Now(), bounds[0], &options)
+			history, err = store.LoadBeforeTime(ctx, time.Time{}, bounds[0], &options)
 		case "AFTER":
-			history, err = store.LoadAfterTime(ctx, bounds[0], time.Now(), &options)
+			history, err = store.LoadAfterTime(ctx, bounds[0], time.Time{}, &options)
 		case "AROUND":
 			afterLimit := options.Limit / 2
 			beforeLimit := options.Limit - afterLimit
@@ -3219,7 +3219,7 @@ func (dc *downstreamConn) handleMessageRegistered(ctx context.Context, msg *irc.
 			}
 
 			options.Limit = afterLimit
-			after, err := store.LoadAfterTime(ctx, afterBound, time.Now(), &options)
+			after, err := store.LoadAfterTime(ctx, afterBound, time.Time{}, &options)
 			if err != nil {
 				break
 			}
