@@ -838,27 +838,54 @@ func (db *SqliteDB) StoreReadReceipt(ctx context.Context, networkID int64, recei
 		sql.Named("timestamp", sqliteTime{receipt.Timestamp}),
 		sql.Named("network", networkID),
 		sql.Named("target", receipt.Target),
+		sql.Named("now", sqliteTime{time.Now()}),
 	}
 
 	var err error
+	var timestamp sqliteTime
+	// For below, note that the Message table is always empty when not
+	// using the DB message store.  Ergo, if using a non-DB msg store, you
+	// cannot set read receipts in the future.
 	if receipt.ID != 0 {
-		_, err = db.db.ExecContext(ctx, `
-			UPDATE ReadReceipt SET timestamp = :timestamp WHERE id = :id`,
-			args...)
+		err = db.db.QueryRowContext(ctx, `
+			UPDATE ReadReceipt
+			SET timestamp = MIN(
+				:timestamp,
+				COALESCE((SELECT MAX(time)
+				FROM "Message" m
+				WHERE m.target = (
+					SELECT id
+					FROM "MessageTarget" t
+					WHERE t.target = :target
+						AND t.network = :network
+				)), :now))
+			WHERE id = :id
+			RETURNING timestamp`,
+			args...).Scan(&timestamp)
 	} else {
-		var res sql.Result
-		res, err = db.db.ExecContext(ctx, `
+		err = db.db.QueryRowContext(ctx, `
 			INSERT INTO
 			ReadReceipt(network, target, timestamp)
-			VALUES (:network, :target, :timestamp)`,
-			args...)
-		if err != nil {
-			return err
-		}
-		receipt.ID, err = res.LastInsertId()
+			VALUES (:network, :target, MIN(:timestamp,
+				COALESCE((SELECT MAX(time)
+				FROM "Message" m
+				WHERE m.target = (
+					SELECT id
+					FROM "MessageTarget" t
+					WHERE t.target = :target
+						AND t.network = :network
+				)), :now))
+			)
+			RETURNING id, timestamp`,
+			args...).Scan(&receipt.ID, &timestamp)
 	}
 
-	return err
+	if err != nil {
+		return err
+	}
+
+	receipt.Timestamp = timestamp.Time
+	return nil
 }
 
 func (db *SqliteDB) ListWebPushConfigs(ctx context.Context) ([]WebPushConfig, error) {

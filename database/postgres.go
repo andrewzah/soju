@@ -665,18 +665,39 @@ func (db *PostgresDB) StoreReadReceipt(ctx context.Context, networkID int64, rec
 	defer cancel()
 
 	var err error
+	// For below, note that the Message table is always empty when not
+	// using the DB message store.  Ergo, if using a non-DB msg store, you
+	// cannot set read receipts in the future.
 	if receipt.ID != 0 {
-		_, err = db.db.ExecContext(ctx, `
+		err = db.db.QueryRowContext(ctx, `
 			UPDATE "ReadReceipt"
-			SET timestamp = $1
-			WHERE id = $2`,
-			receipt.Timestamp, receipt.ID)
+			SET timestamp = LEAST(
+				$1,
+				COALESCE((SELECT MAX(time)
+				FROM "Message" m
+				WHERE m.target = (
+					SELECT id
+					FROM "MessageTarget" t
+					WHERE t.target = $2 AND t.network = $4
+				)), now())
+			)
+			WHERE id = $3
+			RETURNING timestamp`,
+			receipt.Timestamp, receipt.Target, receipt.ID, networkID).Scan(&receipt.Timestamp)
 	} else {
 		err = db.db.QueryRowContext(ctx, `
 			INSERT INTO "ReadReceipt" (network, target, timestamp)
-			VALUES ($1, $2, $3)
-			RETURNING id`,
-			networkID, receipt.Target, receipt.Timestamp).Scan(&receipt.ID)
+			VALUES ($1, $2::text, LEAST($3,
+				COALESCE((SELECT MAX(time)
+				FROM "Message" m
+				WHERE m.target = (
+					SELECT id
+					FROM "MessageTarget" t
+					WHERE t.target = $2 AND t.network = $1
+				)), now())
+			))
+			RETURNING id, timestamp`,
+			networkID, receipt.Target, receipt.Timestamp).Scan(&receipt.ID, &receipt.Timestamp)
 	}
 	return err
 }

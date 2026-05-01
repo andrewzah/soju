@@ -3331,10 +3331,6 @@ func (dc *downstreamConn) handleMessageRegistered(ctx context.Context, msg *irc.
 					Params:  []string{msg.Command, "INVALID_PARAMS", criteria, "Invalid criteria"},
 				}}
 			}
-			now := time.Now()
-			if timestamp.After(now) {
-				timestamp = now
-			}
 			if r.Timestamp.Before(timestamp) {
 				r.Timestamp = timestamp
 				if err := dc.srv.db.StoreReadReceipt(ctx, network.ID, r); err != nil {
