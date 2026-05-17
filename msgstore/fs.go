@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -21,11 +22,13 @@ import (
 	"codeberg.org/emersion/soju/xirc"
 )
 
-var ErrCleanup = errors.New("msgstore cleanup error")
+var (
+	ErrCleanup = errors.New("msgstore cleanup error")
+	maxTime = time.Unix(1<<60, 999999999).In(time.Local)
+)
 
 const (
 	fsMessageStoreMaxFiles = 20
-	fsMessageStoreMaxTries = 100
 )
 
 func EscapeFilename(unsafe string) (safe string) {
@@ -114,10 +117,127 @@ func NewFSStore(root string, user *database.User) *fsMessageStore {
 	}
 }
 
+// We rely on file name lexical byte-wise ordering being the same as time
+// ordering.
+var logFilenameRegex = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}\.log$`)
+
 func (ms *fsMessageStore) logPath(network *database.Network, entity string, t time.Time) string {
 	year, month, day := t.Date()
+	// Keep in sync with RegEx above.
 	filename := fmt.Sprintf("%04d-%02d-%02d.log", year, month, day)
 	return filepath.Join(ms.root, EscapeFilename(network.GetName()), EscapeFilename(entity), filename)
+}
+
+// Return list of log file names for `entity` in `network`, in ascending order.
+func (ms *fsMessageStore) enumerateLogFiles(network *database.Network, entity string) ([]string, error) {
+	files, err := os.ReadDir(filepath.Join(ms.root, EscapeFilename(network.GetName()), EscapeFilename(entity)))
+	if err != nil {
+		return nil, err
+	}
+
+	res := make([]string, len(files))
+	var logFileCount uint64 = 0
+
+	// Convert the known DirEntry-s into a list of log filenames.
+	for _, maybeLog := range files {
+		if !maybeLog.Type().IsRegular() {
+			// TODO: Maybe keep symlinks pointing to files?
+			continue
+		}
+		if !logFilenameRegex.MatchString(maybeLog.Name()) {
+			continue
+		}
+
+		res[logFileCount] = maybeLog.Name()
+		logFileCount++
+	}
+
+	// > ReadDir reads the named directory,
+	// > returning all its directory entries sorted by filename.
+	// -- os.ReadDir
+	// ... ergo, no sorting needed.
+	return res[0:logFileCount], nil
+}
+
+// Return `t` formatted the same as log file names (i.e. as `logFilenameRegex`).
+func timeAsLogFileName(t time.Time) string {
+	return t.Format(time.DateOnly) + ".log"
+}
+
+func parseLogFilename(logFile string) (year, month, day int) {
+	n, err := fmt.Sscanf(logFile, "%d-%d-%d", &year, &month, &day)
+	if err != nil || n != 3 {
+		fmt.Fprintf(
+			os.Stderr,
+			"malformed input to parseLogFilename (n, err) = (%v, %v)",
+			n,
+			err,
+		)
+		panic("malformed input to parseLogFilename")
+	}
+	return year, month, day
+}
+
+// Return a time stamp such that it is the highest possible timestamp in
+// `logFile`.  `logFile` must adhere to `logFilenameRegex`.
+func maxTimeInLogFile(logFile string) time.Time {
+	year, month, day := parseLogFilename(logFile)
+	return time.Date(year, time.Month(month), day, 23, 59, 59, 999999999, time.Local);
+}
+
+// Return a time stamp such that it is the lowest possible timestamp in
+// `logFile`.  `logFile` must adhere to `logFilenameRegex`.
+func minTimeInLogFile(logFile string) time.Time {
+	year, month, day := parseLogFilename(logFile)
+	return time.Date(year, time.Month(month), day, 0, 0, 0, 0, time.Local);
+}
+
+// Given `files`, returned from `enumerateLogFiles`, return index of the first
+// log file containing messages at or after `t`, or len(files).
+func findLogFileAtOrAfter(files []string, t time.Time) int {
+	// `files` is sorted ascending, and contains no duplicates.
+	boundary := timeAsLogFileName(t)
+
+	l := 0
+	r := len(files) - 1
+	result := -1
+
+	for l <= r {
+		m := l + (r - l) / 2
+
+		if files[m] < boundary {
+			l = m + 1
+		} else {
+			result = m
+			r = m - 1
+		}
+	}
+
+	return result
+}
+
+// Given `files`, returned from `enumerateLogFiles`, return index of the last
+// log file containing messages at or before `t`, or -1 if no such file exists.
+func findLogFileAtOrBefore(files []string, t time.Time) int {
+	// `files` is sorted ascending, and contains no duplicates.
+	boundary := timeAsLogFileName(t)
+
+	l := 0
+	r := len(files) - 1
+	result := -1
+
+	for l <= r {
+		m := l + (r - l) / 2
+
+		if files[m] > boundary {
+			r = m - 1
+		} else {
+			result = m
+			l = m + 1
+		}
+	}
+
+	return result
 }
 
 // nextMsgID queries the message ID for the next message to be written to f.
@@ -321,30 +441,40 @@ func (ms *fsMessageStore) parseMessagesAfter(ref time.Time, end time.Time, optio
 
 func (ms *fsMessageStore) getBeforeTime(ctx context.Context, start time.Time, end time.Time, options *LoadMessageOptions, selector func(m *irc.Message) bool) ([]*irc.Message, error) {
 	if start.IsZero() {
-		start = time.Now()
+		start = maxTime
 	} else {
 		start = start.In(time.Local)
 	}
 	end = end.In(time.Local)
 	messages := make([]*irc.Message, options.Limit)
 	remaining := options.Limit
-	tries := 0
-	for remaining > 0 && tries < fsMessageStoreMaxTries && end.Before(start) {
+
+	logs, err := ms.enumerateLogFiles(options.Network, options.Entity)
+	if err != nil {
+		return nil, err
+	}
+
+	currentLogFile := findLogFileAtOrBefore(logs, start)
+
+	for remaining > 0 && currentLogFile >= 0 {
+		t := maxTimeInLogFile(logs[currentLogFile])
+		if t.After(start) {
+			t = start
+		}
+		if !end.Before(t) {
+			break
+		}
+
 		parseOptions := *options
 		parseOptions.Limit = remaining
-		buf, err := ms.parseMessagesBefore(start, end, &parseOptions, -1, selector)
+		buf, err := ms.parseMessagesBefore(t, end, &parseOptions, -1, selector)
 		if err != nil {
 			return nil, err
 		}
-		if len(buf) == 0 {
-			tries++
-		} else {
-			tries = 0
-		}
+
 		copy(messages[remaining-len(buf):], buf)
 		remaining -= len(buf)
-		year, month, day := start.Date()
-		start = time.Date(year, month, day, 0, 0, 0, 0, start.Location()).Add(-1)
+		currentLogFile--
 
 		if err := ctx.Err(); err != nil {
 			return nil, err
@@ -361,29 +491,37 @@ func (ms *fsMessageStore) LoadBeforeTime(ctx context.Context, start time.Time, e
 func (ms *fsMessageStore) getAfterTime(ctx context.Context, start time.Time, end time.Time, options *LoadMessageOptions, selector func(m *irc.Message) bool) ([]*irc.Message, error) {
 	start = start.In(time.Local)
 	if end.IsZero() {
-		end = time.Now()
+		end = maxTime
 	} else {
 		end = end.In(time.Local)
 	}
 	var messages []*irc.Message
 	remaining := options.Limit
-	tries := 0
-	for remaining > 0 && tries < fsMessageStoreMaxTries && start.Before(end) {
+
+	logs, err := ms.enumerateLogFiles(options.Network, options.Entity)
+	if err != nil {
+		return nil, err
+	}
+
+	currentLogFile := findLogFileAtOrAfter(logs, start)
+
+	for remaining > 0 && currentLogFile < len(logs) {
+		t := minTimeInLogFile(logs[currentLogFile])
+		if t.Before(start) {
+			t = start
+		}
+		if !t.Before(end) {
+			break
+		}
 		parseOptions := *options
 		parseOptions.Limit = remaining
-		buf, err := ms.parseMessagesAfter(start, end, &parseOptions, selector)
+		buf, err := ms.parseMessagesAfter(t, end, &parseOptions, selector)
 		if err != nil {
 			return nil, err
 		}
-		if len(buf) == 0 {
-			tries++
-		} else {
-			tries = 0
-		}
 		messages = append(messages, buf...)
 		remaining -= len(buf)
-		year, month, day := start.Date()
-		start = time.Date(year, month, day+1, 0, 0, 0, 0, start.Location())
+		currentLogFile++
 
 		if err := ctx.Err(); err != nil {
 			return nil, err
@@ -413,30 +551,31 @@ func (ms *fsMessageStore) LoadLatestID(ctx context.Context, id string, options *
 	}
 
 	history := make([]*irc.Message, options.Limit)
-	t := time.Now()
 	remaining := options.Limit
-	tries := 0
-	for remaining > 0 && tries < fsMessageStoreMaxTries && !truncateDay(t).Before(afterTime) {
+
+	logs, err := ms.enumerateLogFiles(options.Network, options.Entity)
+	if err != nil {
+		return nil, err
+	}
+
+	afterLog := timeAsLogFileName(afterTime)
+	currentLogFile := len(logs) - 1
+	for remaining > 0 && currentLogFile >= 0 && logs[currentLogFile] >= afterLog {
 		var offset int64 = -1
-		if afterOffset >= 0 && truncateDay(t).Equal(afterTime) {
+		if afterOffset >= 0 && logs[currentLogFile] == afterLog {
 			offset = afterOffset
 		}
 
 		parseOptions := *options
 		parseOptions.Limit = remaining
+		t := maxTimeInLogFile(logs[currentLogFile])
 		buf, err := ms.parseMessagesBefore(t, time.Time{}, &parseOptions, offset, nil)
 		if err != nil {
 			return nil, err
 		}
-		if len(buf) == 0 {
-			tries++
-		} else {
-			tries = 0
-		}
 		copy(history[remaining-len(buf):], buf)
 		remaining -= len(buf)
-		year, month, day := t.Date()
-		t = time.Date(year, month, day, 0, 0, 0, 0, t.Location()).Add(-1)
+		currentLogFile--
 
 		if err := ctx.Err(); err != nil {
 			return nil, err
