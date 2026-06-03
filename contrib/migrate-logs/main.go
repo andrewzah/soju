@@ -95,6 +95,12 @@ func migrateNetwork(ctx context.Context, db database.Database, user *database.Us
 			var invalidLines int
 			for sc.Scan() {
 				line := sc.Text()
+				if strings.ContainsRune(line, 0) {
+					line = strings.ReplaceAll(line, "\x00", "")
+				}
+				if strings.TrimSpace(line) == "" {
+					continue
+				}
 				if !utf8.ValidString(line) {
 					line = strings.ToValidUTF8(line, "�")
 					invalidLines++
