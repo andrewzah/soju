@@ -11,7 +11,7 @@ import (
 	"sort"
 	"strings"
 	"time"
-	"unicode/utf8"
+	"unicode"
 
 	"gopkg.in/irc.v4"
 
@@ -92,7 +92,6 @@ func migrateNetwork(ctx context.Context, db database.Database, user *database.Us
 			}
 			sc := bufio.NewScanner(entry)
 			var msgs []*irc.Message
-			var invalidLines int
 			for sc.Scan() {
 				line := sc.Text()
 				if strings.ContainsRune(line, 0) {
@@ -101,13 +100,10 @@ func migrateNetwork(ctx context.Context, db database.Database, user *database.Us
 				if strings.TrimSpace(line) == "" {
 					continue
 				}
-				if !utf8.ValidString(line) {
-					line = strings.ToValidUTF8(line, "�")
-					invalidLines++
-				}
-				msg, _, err := znclog.UnmarshalLine(line, user, network, target, ref, true)
+				raw := strings.ToValidUTF8(line, string([]rune{unicode.ReplacementChar}))
+				msg, _, err := znclog.UnmarshalLine(raw, user, network, target, ref, true)
 				if err != nil {
-					return fmt.Errorf("unable to parse entry: %s: %s", entryPath, line)
+					return fmt.Errorf("unable to parse entry: %s: %s", entryPath, raw)
 				} else if msg == nil {
 					continue
 				}
@@ -115,9 +111,6 @@ func migrateNetwork(ctx context.Context, db database.Database, user *database.Us
 			}
 			if sc.Err() != nil {
 				return fmt.Errorf("unable to parse entry: %s: %v", entryPath, sc.Err())
-			}
-			if invalidLines > 0 {
-				log.Printf("sanitized %d line(s) with invalid UTF-8 in: %s", invalidLines, entryPath)
 			}
 			_, err = db.StoreMessages(ctx, network.ID, target, msgs)
 			if err != nil {
