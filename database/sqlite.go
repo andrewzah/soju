@@ -1159,6 +1159,9 @@ func (db *SqliteDB) StoreMessages(ctx context.Context, networkID int64, name str
 				text.Valid = true
 				text.String = stripANSI(msg.Params[1])
 			}
+		case "BATCH":
+			text.Valid = true
+			text.String = ""
 		}
 
 		res, err = insertStmt.ExecContext(ctx,

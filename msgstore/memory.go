@@ -83,7 +83,7 @@ func (ms *memoryMessageStore) LastMsgID(ctx context.Context, network *database.N
 
 func (ms *memoryMessageStore) Append(ctx context.Context, network *database.Network, entity string, msg *irc.Message) (string, error) {
 	switch msg.Command {
-	case "PRIVMSG", "NOTICE":
+	case "PRIVMSG", "NOTICE", "BATCH":
 		// Only append these messages, because LoadLatestID shouldn't return
 		// other kinds of message.
 	default:

@@ -1937,7 +1937,7 @@ func (dc *downstreamConn) messageSupportsBacklog(msg *irc.Message) bool {
 	// state. For instance we just sent the list of users, sending
 	// PART messages for one of these users would be incorrect.
 	switch msg.Command {
-	case "PRIVMSG", "NOTICE":
+	case "PRIVMSG", "NOTICE", "BATCH":
 		return true
 	}
 	return false
@@ -1972,7 +1972,9 @@ func (dc *downstreamConn) sendTargetBacklog(ctx context.Context, net *network, t
 					dc.relayDetachedMessage(ctx, net, msg)
 				}
 			} else {
-				msg.Tags["batch"] = batchRef
+				if _, ok := msg.Tags["batch"]; !ok {
+					msg.Tags["batch"] = batchRef
+				}
 				dc.SendMessage(ctx, msg)
 			}
 		}
@@ -3328,7 +3330,9 @@ func (dc *downstreamConn) handleMessageRegistered(ctx context.Context, msg *irc.
 
 		dc.SendBatch(ctx, "chathistory", []string{target}, nil, func(batchRef string) {
 			for _, msg := range history {
-				msg.Tags["batch"] = batchRef
+				if _, ok := msg.Tags["batch"]; !ok {
+					msg.Tags["batch"] = batchRef
+				}
 				dc.SendMessage(ctx, msg)
 			}
 		})

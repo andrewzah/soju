@@ -965,6 +965,9 @@ func (db *PostgresDB) StoreMessages(ctx context.Context, networkID int64, name s
 				text.Valid = true
 				text.String = stripANSI(msg.Params[1])
 			}
+		case "BATCH":
+			text.Valid = true
+			text.String = ""
 		}
 
 		raw := msg.String()
