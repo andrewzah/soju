@@ -661,7 +661,7 @@ func (dc *downstreamConn) SendMessage(ctx context.Context, msg *irc.Message) {
 		if labelCtx.pendingMsg != nil {
 			// create a batch
 			dc.lastBatchRef++
-			labelCtx.batch = fmt.Sprintf("%v", dc.lastBatchRef)
+			labelCtx.batch = fmt.Sprintf("s-%v", dc.lastBatchRef)
 			dc.sendMessage(ctx, &irc.Message{
 				Tags:    irc.Tags{"label": labelCtx.label},
 				Command: "BATCH",
@@ -703,7 +703,7 @@ func (dc *downstreamConn) SendMessage(ctx context.Context, msg *irc.Message) {
 
 func (dc *downstreamConn) SendBatch(ctx context.Context, typ string, params []string, tags irc.Tags, f func(batchRef string)) {
 	dc.lastBatchRef++
-	ref := fmt.Sprintf("%v", dc.lastBatchRef)
+	ref := fmt.Sprintf("s-%v", dc.lastBatchRef)
 
 	if dc.caps.IsEnabled("batch") {
 		dc.SendMessage(ctx, &irc.Message{

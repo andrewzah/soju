@@ -632,7 +632,8 @@ func (uc *upstreamConn) handleMessage(ctx context.Context, msg *irc.Message) err
 	var batchName string
 	batchLabel := false
 	if bn, ok := msg.Tags["batch"]; ok {
-		batchName = bn
+		batchName = "u-" + bn
+		msg.Tags["batch"] = batchName
 		b, ok := uc.batches[batchName]
 		if !ok {
 			return fmt.Errorf("unexpected batch reference: batch was not defined: %q", batchName)
@@ -1126,14 +1127,19 @@ func (uc *upstreamConn) handleMessage(ctx context.Context, msg *irc.Message) err
 
 		uc.forwardMsgByID(ctx, downstreamID, msg)
 	case "BATCH":
-		var tag, target string
-		if err := parseMessageParams(msg, &tag); err != nil {
-			return err
+		var target string
+		if len(msg.Params) < 1 || len(msg.Params[0]) <= 1 {
+			return newNeedMoreParamsError(msg.Command)
 		}
+		// first, we prefix the upstream batch tag so it doesn't collide with soju's
+		batchSort := msg.Params[0][0]
+		tag := "u-" + msg.Params[0][1:]
+		msg.Params[0] = string(batchSort) + tag
+
 		var batch upstreamBatch
 
-		if strings.HasPrefix(tag, "+") {
-			tag = tag[1:]
+		switch batchSort {
+		case '+':
 			if _, ok := uc.batches[tag]; ok {
 				return fmt.Errorf("unexpected BATCH reference tag: batch was already defined: %q", tag)
 			}
@@ -1152,15 +1158,13 @@ func (uc *upstreamConn) handleMessage(ctx context.Context, msg *irc.Message) err
 				Label:  label,
 			}
 			uc.batches[tag] = batch
-		} else if strings.HasPrefix(tag, "-") {
-			tag = tag[1:]
+		case '-':
 			var ok bool
 			if batch, ok = uc.batches[tag]; !ok {
 				return fmt.Errorf("unknown BATCH reference tag: %q", tag)
 			}
 			delete(uc.batches, tag)
-
-		} else {
+		default:
 			return fmt.Errorf("unexpected BATCH reference tag: missing +/- prefix: %q", tag)
 		}
 
