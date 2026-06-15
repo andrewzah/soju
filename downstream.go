@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net"
 	"net/url"
 	"strconv"
@@ -400,7 +401,8 @@ type downstreamConn struct {
 	sasl         *downstreamSASL         // nil unless SASL is underway
 	registration *downstreamRegistration // nil after RPL_WELCOME
 
-	lastBatchRef uint64
+	lastBatchRef    uint64
+	strippedBatches map[string]irc.Tags
 
 	casemap      xirc.CaseMapping
 	monitored    xirc.CaseMappingMap[struct{}]
@@ -414,17 +416,18 @@ func newDownstreamConn(srv *Server, ic ircConn, id uint64) *downstreamConn {
 	options := connOptions{Logger: logger}
 	cm := xirc.CaseMappingASCII
 	dc := &downstreamConn{
-		conn:         newConn(srv, ic, &options),
-		id:           id,
-		nick:         "*",
-		nickCM:       "*",
-		username:     "~u",
-		caps:         xirc.NewCapRegistry(),
-		isupport:     make(map[string]*string),
-		casemap:      cm,
-		monitored:    xirc.NewCaseMappingMap[struct{}](cm),
-		metadataSubs: map[string]bool{},
-		registration: new(downstreamRegistration),
+		conn:            newConn(srv, ic, &options),
+		id:              id,
+		nick:            "*",
+		nickCM:          "*",
+		username:        "~u",
+		caps:            xirc.NewCapRegistry(),
+		isupport:        make(map[string]*string),
+		casemap:         cm,
+		monitored:       xirc.NewCaseMappingMap[struct{}](cm),
+		metadataSubs:    map[string]bool{},
+		registration:    new(downstreamRegistration),
+		strippedBatches: map[string]irc.Tags{},
 	}
 	if host, _, err := net.SplitHostPort(remoteAddr); err == nil {
 		dc.hostname = host
@@ -542,6 +545,19 @@ func (dc *downstreamConn) sendMessage(ctx context.Context, msg *irc.Message) {
 	dc.conn.SendMessage(ctx, msg)
 }
 
+// remove the batch tag from a message and copy tags from its parent batch(es) if available
+func (dc *downstreamConn) stripBatch(msg *irc.Message) {
+	batch := msg.Tags["batch"]
+	batchTags := dc.strippedBatches[batch]
+	// NOTE(pounce) here we copy all the batch tags to the first message, as is
+	// required by the multiline spec. However, some tags (e.g. account, batch,
+	// server-time) make sense on all the messages in the batch.
+	// In the future we might want to copy these even if `CopiedDCs[dc.id]` is set.
+	maps.Copy(msg.Tags, batchTags)
+	dc.strippedBatches[batch] = nil
+	delete(msg.Tags, "batch")
+}
+
 // SendMessage sends an outgoing message.
 //
 // This can only called from the user goroutine.
@@ -566,10 +582,40 @@ func (dc *downstreamConn) SendMessage(ctx context.Context, msg *irc.Message) {
 			}
 		}
 	}
-	if !dc.caps.IsEnabled("batch") && msg.Tags["batch"] != "" {
+	batch := msg.Tags["batch"]
+	if _, ok := dc.strippedBatches[batch]; batch != "" && (!dc.caps.IsEnabled("batch") || ok) {
 		msg = msg.Copy()
-		delete(msg.Tags, "batch")
+		dc.stripBatch(msg)
 	}
+
+	if msg.Command == "BATCH" {
+		if !dc.caps.IsEnabled("batch") {
+			return
+		}
+		var tag string
+		if err := parseMessageParams(msg, &tag); err != nil {
+			return
+		}
+
+		if strings.HasPrefix(tag, "+") {
+			tag = tag[1:]
+			var batchType string
+			if err := parseMessageParams(msg, nil, &batchType); err != nil {
+				return
+			}
+			if batchType == "draft/multiline" && !dc.caps.IsEnabled("draft/multiline") {
+				dc.strippedBatches[tag] = msg.Tags.Copy()
+				return
+			}
+		} else if strings.HasPrefix(tag, "-") {
+			tag = tag[1:]
+			if _, ok := dc.strippedBatches[tag]; ok {
+				delete(dc.strippedBatches, tag)
+				return
+			}
+		}
+	}
+
 	if msg.Command == "JOIN" && !dc.caps.IsEnabled("extended-join") {
 		msg = msg.Copy()
 		msg.Params = msg.Params[:1]
