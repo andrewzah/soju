@@ -40,7 +40,11 @@ func newOAuth2(authURL string) (*Authenticator, error) {
 
 	discoveryURL := *u
 	discoveryURL.User = nil
-	discoveryURL.Path = path.Join("/.well-known/oauth-authorization-server", u.Path)
+    trailing := strings.HasSuffix(u.Path, "/")
+    discoveryURL.Path = path.Join("/.well-known/oauth-authorization-server", u.Path)
+    if trailing && !strings.HasSuffix(discoveryURL.Path, "/") {
+        discoveryURL.Path += "/"
+    }
 	server, err := discoverOAuth2(ctx, discoveryURL.String())
 	if err != nil {
 		return nil, fmt.Errorf("OAuth 2.0 discovery failed: %v", err)
