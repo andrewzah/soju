@@ -400,12 +400,12 @@ func listenAndServeIRC(srv *soju.Server, label, network, addr string, tlsConfig 
 		log.Fatalf("failed to start TLS listener on %q: %v", label, err)
 	}
 
+	ln = proxyProtoListener(ln, srv)
 	if tlsConfig != nil {
 		ircsTLSConfig := tlsConfig.Clone()
 		ircsTLSConfig.NextProtos = []string{"irc"}
 		ln = tls.NewListener(ln, ircsTLSConfig)
 	}
-	ln = proxyProtoListener(ln, srv)
 
 	go func() {
 		if err := srv.Serve(ln); err != nil {
