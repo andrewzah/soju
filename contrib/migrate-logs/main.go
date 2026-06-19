@@ -21,9 +21,12 @@ import (
 
 const usage = `usage: migrate-logs <source logs> <destination database>
 
-Migrates existing Soju logs stored on disk to a Soju database. Database is specified
-in the format of "driver:source" where driver is sqlite3 or postgres and source
-is the string that would be in the Soju config file.
+Migrates existing Soju logs stored on disk to the Soju database that
+stores the user information. The <destination database> is specified
+in the format of "driver:location" where driver is sqlite3 or postgres
+and <source logs> is the string that would be in the Soju config file.
+
+Example usage: migrate-logs /var/lib/soju/messages sqlite3:/var/lib/soju/main.db
 
 Options:
 
