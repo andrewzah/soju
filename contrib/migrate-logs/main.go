@@ -26,7 +26,19 @@ stores the user information. The <destination database> is specified
 in the format of "driver:location" where driver is sqlite3 or postgres
 and <source logs> is the string that would be in the Soju config file.
 
-Example usage: migrate-logs /var/lib/soju/messages sqlite3:/var/lib/soju/main.db
+To switch from this old message store configuration:
+
+db sqlite3 /var/lib/soju/main.db
+message-store fs /var/lib/soju/messages
+
+To this new configuration:
+
+db sqlite3 /var/lib/soju/main.db
+message-store db
+
+The following command line can be used:
+
+migrate-logs /var/lib/soju/messages sqlite3:/var/lib/soju/main.db
 
 Options:
 
