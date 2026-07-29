@@ -19,6 +19,8 @@ import (
 	"github.com/coder/websocket"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promauto"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/trace"
 	"gopkg.in/irc.v4"
 
 	"codeberg.org/emersion/soju/auth"
@@ -42,9 +44,19 @@ var (
 	downstreamRegisterTimeout      = 30 * time.Second
 	webpushCheckSubscriptionDelay  = 24 * time.Hour
 	webpushPruneSubscriptionDelay  = 30 * 24 * time.Hour
+	activeSpanTimeout              = 30 * time.Second
 	chatHistoryLimit               = 1000
 	backlogLimit                   = 4000
 )
+
+var tracer = otel.Tracer("codeberg.org/emersion/soju")
+
+// activeSpan is a span waiting for its labeled reply. Servers don't always
+// echo the label back, so stale entries are pruned after activeSpanTimeout.
+type activeSpan struct {
+	span   trace.Span
+	sentAt time.Time
+}
 
 var errWebPushSubscriptionExpired = fmt.Errorf("Web Push subscription expired")
 

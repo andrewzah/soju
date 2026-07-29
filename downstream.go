@@ -18,6 +18,8 @@ import (
 
 	"github.com/SherClockHolmes/webpush-go"
 	"github.com/emersion/go-sasl"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
 	"gopkg.in/irc.v4"
 
 	"codeberg.org/emersion/soju/auth"
@@ -400,6 +402,7 @@ type downstreamConn struct {
 	casemap      xirc.CaseMapping
 	monitored    xirc.CaseMappingMap[struct{}]
 	metadataSubs map[string]bool
+	activeSpans  map[string]activeSpan
 }
 
 func newDownstreamConn(srv *Server, ic ircConn, id uint64) *downstreamConn {
@@ -419,6 +422,7 @@ func newDownstreamConn(srv *Server, ic ircConn, id uint64) *downstreamConn {
 		casemap:      cm,
 		monitored:    xirc.NewCaseMappingMap[struct{}](cm),
 		metadataSubs: map[string]bool{},
+		activeSpans:  make(map[string]activeSpan),
 		registration: new(downstreamRegistration),
 	}
 	if host, _, err := net.SplitHostPort(remoteAddr); err == nil {
@@ -511,6 +515,29 @@ func (dc *downstreamConn) readMessages(ch chan<- event) error {
 	return nil
 }
 
+func (dc *downstreamConn) startTrace(ctx context.Context, label, command string) (context.Context, trace.Span) {
+	attrs := []attribute.KeyValue{
+		attribute.String("irc.command", command),
+		attribute.String("irc.label", label),
+		attribute.Int64("irc.downstream.id", int64(dc.id)),
+	}
+	if dc.user != nil {
+		attrs = append(attrs, attribute.String("irc.user", dc.user.Username))
+	}
+	if dc.network != nil {
+		attrs = append(attrs, attribute.String("irc.network", dc.network.GetName()))
+	}
+
+	return tracer.Start(ctx, "downstream.labeled_request", trace.WithAttributes(attrs...))
+}
+
+func (dc *downstreamConn) endTrace(label string) {
+	if as, ok := dc.activeSpans[label]; ok {
+		as.span.End()
+		delete(dc.activeSpans, label)
+	}
+}
+
 func (dc *downstreamConn) FlushBatch(ctx context.Context) {
 	labelCtx := downstreamLabelContextFrom(ctx, dc.id)
 	if labelCtx != nil && labelCtx.label != "" {
@@ -529,6 +556,7 @@ func (dc *downstreamConn) FlushBatch(ctx context.Context) {
 				Tags:    irc.Tags{"label": labelCtx.label},
 			})
 		}
+		dc.endTrace(labelCtx.label)
 	}
 }
 
@@ -738,6 +766,17 @@ func (dc *downstreamConn) handleMessage(ctx context.Context, msg *irc.Message) e
 	if label, ok := msg.Tags["label"]; ok && dc.caps.IsEnabled("labeled-response") {
 		labelCtx = &downstreamLabelContext{label: label}
 		ctx = downstreamLabelContextWith(ctx, dc.id, labelCtx)
+		var span trace.Span
+		ctx, span = dc.startTrace(ctx, label, msg.Command)
+		if span.SpanContext().IsValid() {
+			for key, as := range dc.activeSpans {
+				if time.Since(as.sentAt) > activeSpanTimeout {
+					as.span.End()
+					delete(dc.activeSpans, key)
+				}
+			}
+			dc.activeSpans[label] = activeSpan{span, time.Now()}
+		}
 	}
 
 	switch msg.Command {
@@ -2154,6 +2193,7 @@ func (dc *downstreamConn) handleMessageRegistered(ctx context.Context, msg *irc.
 			// We need to potentially mix local and remote messages so we drop
 			// the label
 			if labelCtx := downstreamLabelContextFrom(ctx, dc.id); labelCtx != nil {
+				dc.endTrace(labelCtx.label)
 				labelCtx.label = ""
 			}
 		}
@@ -2233,6 +2273,7 @@ func (dc *downstreamConn) handleMessageRegistered(ctx context.Context, msg *irc.
 			// We need to potentially mix local and remote messages so we drop
 			// the label
 			if labelCtx := downstreamLabelContextFrom(ctx, dc.id); labelCtx != nil {
+				dc.endTrace(labelCtx.label)
 				labelCtx.label = ""
 			}
 		}
@@ -2409,6 +2450,7 @@ func (dc *downstreamConn) handleMessageRegistered(ctx context.Context, msg *irc.
 			// We need to potentially mix local and remote messages so we drop
 			// the label
 			if labelCtx := downstreamLabelContextFrom(ctx, dc.id); labelCtx != nil {
+				dc.endTrace(labelCtx.label)
 				labelCtx.label = ""
 			}
 		}
@@ -2651,6 +2693,7 @@ func (dc *downstreamConn) handleMessageRegistered(ctx context.Context, msg *irc.
 			// We need to potentially mix local and remote messages so we drop
 			// the label
 			if labelCtx := downstreamLabelContextFrom(ctx, dc.id); labelCtx != nil {
+				dc.endTrace(labelCtx.label)
 				labelCtx.label = ""
 			}
 		}

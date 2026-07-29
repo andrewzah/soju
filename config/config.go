@@ -105,9 +105,10 @@ type Server struct {
 	Icon     string
 	MOTDPath string
 
-	DB         DB
-	Auth       []Auth
-	FileUpload *FileUpload
+	DB            DB
+	Auth          []Auth
+	FileUpload    *FileUpload
+	OpenTelemetry bool
 }
 
 func Defaults() *Server {
@@ -161,6 +162,7 @@ func Load(filename string) (*Server, error) {
 		MessageExpiry       string   `scfg:"message-expiry"`
 		EnableUserOnAuth    string   `scfg:"enable-user-on-auth"`
 		ClientCertAuth      string   `scfg:"client-cert-auth"`
+		OpenTelemetry       string   `scfg:"open-telemetry"`
 	}
 
 	raw.MaxUserNetworks = -1
@@ -339,6 +341,13 @@ func Load(filename string) (*Server, error) {
 			return nil, fmt.Errorf("directive client-cert-auth: %v", err)
 		}
 		srv.ClientCertAuth = b
+	}
+	if raw.OpenTelemetry != "" {
+		b, err := strconv.ParseBool(raw.OpenTelemetry)
+		if err != nil {
+			return nil, fmt.Errorf("directive open-telemetry: %v", err)
+		}
+		srv.OpenTelemetry = b
 	}
 
 	return srv, nil

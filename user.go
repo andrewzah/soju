@@ -834,6 +834,11 @@ func (u *user) run() {
 		case eventDownstreamDisconnected:
 			dc := e.dc
 
+			for label, as := range dc.activeSpans {
+				as.span.End()
+				delete(dc.activeSpans, label)
+			}
+
 			for i := range u.downstreamConns {
 				if u.downstreamConns[i] == dc {
 					u.downstreamConns = append(u.downstreamConns[:i], u.downstreamConns[i+1:]...)
@@ -941,6 +946,11 @@ func (u *user) run() {
 
 func (u *user) handleUpstreamDisconnected(ctx context.Context, uc *upstreamConn) {
 	uc.network.conn = nil
+
+	for key, as := range uc.activeSpans {
+		as.span.End()
+		delete(uc.activeSpans, key)
+	}
 
 	uc.stopRegainNickTimer()
 	uc.abortPendingCommands()

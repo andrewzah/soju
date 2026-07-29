@@ -228,6 +228,15 @@ The following directives are supported:
 	Path to the MOTD file. The bouncer MOTD is sent to clients which aren't
 	bound to a specific network. By default, no MOTD is sent.
 
+*open-telemetry* true|false
+	Enable OpenTelemetry tracing. Spans are exported with OTLP over HTTP.
+
+	The exporter is configured via the standard OTEL_\* environment
+	variables (e.g. _OTEL_EXPORTER_OTLP_ENDPOINT_, _OTEL_TRACES_SAMPLER_)
+	and exports to _https://localhost:4318_ by default.
+
+	By default, tracing is disabled.
+
 *upstream-user-ip* <cidr...>
 	Enable per-user IP addresses. One IPv4 range and/or one IPv6 range can be
 	specified in CIDR notation. One IP address per range will be assigned to

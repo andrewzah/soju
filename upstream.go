@@ -19,6 +19,8 @@ import (
 	"time"
 
 	"github.com/emersion/go-sasl"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
 	"gopkg.in/irc.v4"
 
 	"codeberg.org/emersion/soju/database"
@@ -196,6 +198,7 @@ type pendingUpstreamCommand struct {
 	downstreamLabel string
 	msg             *irc.Message
 	sentAt          time.Time
+	parentSpanCtx   trace.SpanContext
 }
 
 type upstreamConn struct {
@@ -227,6 +230,7 @@ type upstreamConn struct {
 	account     string
 	nextLabelID uint64
 	monitored   xirc.CaseMappingMap[bool]
+	activeSpans map[string]activeSpan
 
 	saslClient  sasl.Client
 	saslStarted bool
@@ -376,6 +380,7 @@ func connectToUpstream(ctx context.Context, network *network) (*upstreamConn, er
 		isupport:              make(map[string]*string),
 		pendingCmds:           make(map[string][]pendingUpstreamCommand),
 		monitored:             xirc.NewCaseMappingMap[bool](cm),
+		activeSpans:           make(map[string]activeSpan),
 		hasDesiredNick:        true,
 	}
 	return uc, nil
@@ -516,6 +521,9 @@ func (uc *upstreamConn) sendNextPendingCommand(cmd string) {
 	ctx := downstreamLabelContextWith(context.TODO(), pendingCmd.downstreamID, &downstreamLabelContext{
 		label: pendingCmd.downstreamLabel,
 	})
+	if pendingCmd.parentSpanCtx.IsValid() {
+		ctx = trace.ContextWithRemoteSpanContext(ctx, pendingCmd.parentSpanCtx)
+	}
 	uc.SendMessageLabeled(ctx, pendingCmd.downstreamID, pendingCmd.msg)
 	pendingCmd.sentAt = time.Now()
 }
@@ -534,10 +542,16 @@ func (uc *upstreamConn) enqueueCommand(ctx context.Context, dc *downstreamConn, 
 		panic(fmt.Errorf("Unsupported pending command %q", msg.Command))
 	}
 
+	var parentSpanCtx trace.SpanContext
+	if as, ok := dc.activeSpans[label]; ok {
+		parentSpanCtx = as.span.SpanContext()
+	}
+
 	uc.pendingCmds[msg.Command] = append(uc.pendingCmds[msg.Command], pendingUpstreamCommand{
 		downstreamID:    dc.id,
 		downstreamLabel: label,
 		msg:             msg,
+		parentSpanCtx:   parentSpanCtx,
 	})
 
 	// If we didn't get a reply after a while, just give up
@@ -609,7 +623,7 @@ func (uc *upstreamConn) parseMembershipPrefix(s string) (ms xirc.MembershipSet, 
 	return memberships, s[i:]
 }
 
-func (uc *upstreamConn) parseLabel(label string) (downstreamID uint64, downstreamLabel string, err error) {
+func (uc *upstreamConn) parseLabel(label string) (downstreamID uint64, labelID string, downstreamLabel string, err error) {
 	if label == "" {
 		return
 	}
@@ -625,6 +639,7 @@ func (uc *upstreamConn) parseLabel(label string) (downstreamID uint64, downstrea
 		err = fmt.Errorf("unexpected message label: invalid downstream reference for label %q: %v", label, err)
 		return
 	}
+	labelID = parts[2]
 	downstreamLabel = parts[3]
 	return
 }
@@ -653,9 +668,16 @@ func (uc *upstreamConn) handleMessage(ctx context.Context, msg *irc.Message) err
 		delete(msg.Tags, "batch")
 	}
 
-	downstreamID, downstreamLabel, err := uc.parseLabel(label)
+	downstreamID, labelID, downstreamLabel, err := uc.parseLabel(label)
 	if err != nil {
 		return err
+	}
+	if labelID != "" {
+		spanKey := fmt.Sprintf("%d-%s", downstreamID, labelID)
+		if as, ok := uc.activeSpans[spanKey]; ok {
+			as.span.End()
+			delete(uc.activeSpans, spanKey)
+		}
 	}
 	if downstreamID != 0 {
 		if batchLabel {
@@ -665,6 +687,9 @@ func (uc *upstreamConn) handleMessage(ctx context.Context, msg *irc.Message) err
 					label: downstreamLabel,
 					batch: batchName,
 				})
+				if as, ok := dc.activeSpans[downstreamLabel]; ok {
+					ctx = trace.ContextWithSpan(ctx, as.span)
+				}
 			})
 		} else {
 			// label comes from this message, respond to the message with that label
@@ -672,6 +697,9 @@ func (uc *upstreamConn) handleMessage(ctx context.Context, msg *irc.Message) err
 				ctx = downstreamLabelContextWith(ctx, dc.id, &downstreamLabelContext{
 					label: downstreamLabel,
 				})
+				if as, ok := dc.activeSpans[downstreamLabel]; ok {
+					ctx = trace.ContextWithSpan(ctx, as.span)
+				}
 			})
 			defer func() {
 				uc.forEachDownstreamByID(downstreamID, func(dc *downstreamConn) {
@@ -680,6 +708,12 @@ func (uc *upstreamConn) handleMessage(ctx context.Context, msg *irc.Message) err
 			}()
 		}
 	}
+
+	ctx, span := tracer.Start(ctx, "upstream.handle_message", trace.WithAttributes(
+		attribute.String("irc.command", msg.Command),
+		attribute.String("irc.network", uc.network.GetName()),
+	))
+	defer span.End()
 
 	if msg.Prefix == nil {
 		msg.Prefix = uc.serverPrefix
@@ -1184,14 +1218,16 @@ func (uc *upstreamConn) handleMessage(ctx context.Context, msg *irc.Message) err
 
 			// BATCH - does not have @label/@batch attached to it, so downstreamID is empty.
 			// extract it back from the batch struct.
-			downstreamID, downstreamLabel, err := uc.parseLabel(label)
+			downstreamID, _, downstreamLabel, err := uc.parseLabel(label)
 			if downstreamID != 0 && downstreamLabel != "" && err == nil {
+				span.End()
 				uc.forEachDownstreamByID(downstreamID, func(dc *downstreamConn) {
 					dc.SendMessage(ctx, &irc.Message{
 						Prefix:  uc.srv.prefix(),
 						Command: "BATCH",
 						Params:  msg.Params,
 					})
+					dc.endTrace(downstreamLabel)
 				})
 			}
 		} else {
@@ -2228,6 +2264,20 @@ func (uc *upstreamConn) SendMessage(ctx context.Context, msg *irc.Message) {
 	uc.conn.SendMessage(ctx, msg)
 }
 
+func (uc *upstreamConn) startRoundtripSpan(ctx context.Context, msg *irc.Message, parentSpan trace.Span) (context.Context, trace.Span) {
+	if parentSpan != nil {
+		ctx = trace.ContextWithSpan(ctx, parentSpan)
+	}
+
+	attrs := []attribute.KeyValue{
+		attribute.String("irc.command", msg.Command),
+		attribute.String("irc.network", uc.network.GetName()),
+		attribute.String("irc.upstream.server", uc.serverName),
+	}
+
+	return tracer.Start(ctx, "upstream.roundtrip", trace.WithAttributes(attrs...))
+}
+
 func (uc *upstreamConn) SendMessageLabeled(ctx context.Context, downstreamID uint64, msg *irc.Message) {
 	var label string
 	if labelCtx := downstreamLabelContextFrom(ctx, downstreamID); labelCtx != nil {
@@ -2238,11 +2288,30 @@ func (uc *upstreamConn) SendMessageLabeled(ctx context.Context, downstreamID uin
 		labelCtx.label = ""
 	}
 	if uc.caps.IsEnabled("labeled-response") {
+		fullLabel := fmt.Sprintf("sd-%d-%d-%s", downstreamID, uc.nextLabelID, label)
+
+		var parentSpan trace.Span
+		if dc := uc.downstreamByID(downstreamID); dc != nil {
+			parentSpan = dc.activeSpans[label].span
+		}
+		_, span := uc.startRoundtripSpan(ctx, msg, parentSpan)
+		if span.SpanContext().IsValid() {
+			span.SetAttributes(attribute.String("irc.upstream.label", fullLabel))
+			for key, as := range uc.activeSpans {
+				if time.Since(as.sentAt) > activeSpanTimeout {
+					as.span.End()
+					delete(uc.activeSpans, key)
+				}
+			}
+			uc.activeSpans[fmt.Sprintf("%d-%d", downstreamID, uc.nextLabelID)] = activeSpan{span, time.Now()}
+		}
+
+		uc.nextLabelID++
+
 		if msg.Tags == nil {
 			msg.Tags = make(irc.Tags)
 		}
-		msg.Tags["label"] = fmt.Sprintf("sd-%d-%d-%s", downstreamID, uc.nextLabelID, label)
-		uc.nextLabelID++
+		msg.Tags["label"] = fullLabel
 	}
 	uc.SendMessage(ctx, msg)
 }

@@ -21,6 +21,9 @@ import (
 	"github.com/pires/go-proxyproto"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"golang.org/x/net/http2"
 	"golang.org/x/net/http2/h2c"
 
@@ -172,6 +175,16 @@ func main() {
 	srv := soju.NewServer(db)
 	srv.SetConfig(serverCfg)
 	srv.Logger = soju.NewLogger(log.Writer(), debug)
+
+	var tracerProvider *sdktrace.TracerProvider
+	if cfg.OpenTelemetry {
+		exporter, err := otlptracehttp.New(context.Background())
+		if err != nil {
+			log.Fatalf("failed to create OTLP exporter: %v", err)
+		}
+		tracerProvider = sdktrace.NewTracerProvider(sdktrace.WithBatcher(exporter))
+		otel.SetTracerProvider(tracerProvider)
+	}
 
 	var tlsCfg *tls.Config
 	if cfg.TLS != nil {
@@ -386,6 +399,11 @@ func main() {
 				}
 			}
 			srv.Shutdown()
+			if tracerProvider != nil {
+				if err := tracerProvider.Shutdown(context.Background()); err != nil {
+					log.Printf("failed to shutdown tracer provider: %v", err)
+				}
+			}
 			return
 		}
 	}
