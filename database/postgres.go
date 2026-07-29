@@ -177,6 +177,9 @@ func (db *PostgresDB) Stats(ctx context.Context) (*DatabaseStats, error) {
 }
 
 func (db *PostgresDB) ListUsers(ctx context.Context) ([]User, error) {
+	ctx, span := tracer.Start(ctx, "database.ListUsers")
+	defer span.End()
+
 	ctx, cancel := context.WithTimeout(ctx, postgresQueryTimeout)
 	defer cancel()
 
@@ -211,6 +214,9 @@ func (db *PostgresDB) ListUsers(ctx context.Context) ([]User, error) {
 }
 
 func (db *PostgresDB) GetUser(ctx context.Context, username string) (*User, error) {
+	ctx, span := tracer.Start(ctx, "database.GetUser")
+	defer span.End()
+
 	ctx, cancel := context.WithTimeout(ctx, postgresQueryTimeout)
 	defer cancel()
 
@@ -234,6 +240,9 @@ func (db *PostgresDB) GetUser(ctx context.Context, username string) (*User, erro
 }
 
 func (db *PostgresDB) GetUsernameByID(ctx context.Context, id int64) (string, error) {
+	ctx, span := tracer.Start(ctx, "database.GetUsernameByID")
+	defer span.End()
+
 	ctx, cancel := context.WithTimeout(ctx, postgresQueryTimeout)
 	defer cancel()
 
@@ -277,6 +286,9 @@ func (db *PostgresDB) ListInactiveUsernames(ctx context.Context, limit time.Time
 }
 
 func (db *PostgresDB) StoreUser(ctx context.Context, user *User) error {
+	ctx, span := tracer.Start(ctx, "database.StoreUser")
+	defer span.End()
+
 	ctx, cancel := context.WithTimeout(ctx, postgresQueryTimeout)
 	defer cancel()
 
@@ -307,6 +319,9 @@ func (db *PostgresDB) StoreUser(ctx context.Context, user *User) error {
 }
 
 func (db *PostgresDB) DeleteUser(ctx context.Context, id int64) error {
+	ctx, span := tracer.Start(ctx, "database.DeleteUser")
+	defer span.End()
+
 	ctx, cancel := context.WithTimeout(ctx, postgresQueryTimeout)
 	defer cancel()
 
@@ -315,6 +330,9 @@ func (db *PostgresDB) DeleteUser(ctx context.Context, id int64) error {
 }
 
 func (db *PostgresDB) ListNetworks(ctx context.Context, userID int64) ([]Network, error) {
+	ctx, span := tracer.Start(ctx, "database.ListNetworks")
+	defer span.End()
+
 	ctx, cancel := context.WithTimeout(ctx, postgresQueryTimeout)
 	defer cancel()
 
@@ -361,6 +379,9 @@ func (db *PostgresDB) ListNetworks(ctx context.Context, userID int64) ([]Network
 }
 
 func (db *PostgresDB) StoreNetwork(ctx context.Context, userID int64, network *Network) error {
+	ctx, span := tracer.Start(ctx, "database.StoreNetwork")
+	defer span.End()
+
 	ctx, cancel := context.WithTimeout(ctx, postgresQueryTimeout)
 	defer cancel()
 
@@ -415,6 +436,9 @@ func (db *PostgresDB) StoreNetwork(ctx context.Context, userID int64, network *N
 }
 
 func (db *PostgresDB) DeleteNetwork(ctx context.Context, id int64) error {
+	ctx, span := tracer.Start(ctx, "database.DeleteNetwork")
+	defer span.End()
+
 	ctx, cancel := context.WithTimeout(ctx, postgresQueryTimeout)
 	defer cancel()
 
@@ -423,6 +447,9 @@ func (db *PostgresDB) DeleteNetwork(ctx context.Context, id int64) error {
 }
 
 func (db *PostgresDB) ListChannels(ctx context.Context, networkID int64) ([]Channel, error) {
+	ctx, span := tracer.Start(ctx, "database.ListChannels")
+	defer span.End()
+
 	ctx, cancel := context.WithTimeout(ctx, postgresQueryTimeout)
 	defer cancel()
 
@@ -457,6 +484,9 @@ func (db *PostgresDB) ListChannels(ctx context.Context, networkID int64) ([]Chan
 }
 
 func (db *PostgresDB) StoreChannel(ctx context.Context, networkID int64, ch *Channel) error {
+	ctx, span := tracer.Start(ctx, "database.StoreChannel")
+	defer span.End()
+
 	ctx, cancel := context.WithTimeout(ctx, postgresQueryTimeout)
 	defer cancel()
 
@@ -485,6 +515,9 @@ func (db *PostgresDB) StoreChannel(ctx context.Context, networkID int64, ch *Cha
 }
 
 func (db *PostgresDB) DeleteChannel(ctx context.Context, id int64) error {
+	ctx, span := tracer.Start(ctx, "database.DeleteChannel")
+	defer span.End()
+
 	ctx, cancel := context.WithTimeout(ctx, postgresQueryTimeout)
 	defer cancel()
 
@@ -493,6 +526,9 @@ func (db *PostgresDB) DeleteChannel(ctx context.Context, id int64) error {
 }
 
 func (db *PostgresDB) GetDeviceCertificate(ctx context.Context, fingerprint []byte) (int64, *DeviceCertificate, error) {
+	ctx, span := tracer.Start(ctx, "database.GetDeviceCertificate")
+	defer span.End()
+
 	ctx, cancel := context.WithTimeout(ctx, postgresQueryTimeout)
 	defer cancel()
 
@@ -514,6 +550,9 @@ func (db *PostgresDB) GetDeviceCertificate(ctx context.Context, fingerprint []by
 }
 
 func (db *PostgresDB) ListDeviceCertificates(ctx context.Context, userID int64) ([]DeviceCertificate, error) {
+	ctx, span := tracer.Start(ctx, "database.ListDeviceCertificates")
+	defer span.End()
+
 	ctx, cancel := context.WithTimeout(ctx, postgresQueryTimeout)
 	defer cancel()
 
@@ -542,6 +581,9 @@ func (db *PostgresDB) ListDeviceCertificates(ctx context.Context, userID int64) 
 }
 
 func (db *PostgresDB) StoreDeviceCertificate(ctx context.Context, userID int64, cert *DeviceCertificate) error {
+	ctx, span := tracer.Start(ctx, "database.StoreDeviceCertificate")
+	defer span.End()
+
 	ctx, cancel := context.WithTimeout(ctx, postgresQueryTimeout)
 	defer cancel()
 
@@ -566,6 +608,9 @@ func (db *PostgresDB) StoreDeviceCertificate(ctx context.Context, userID int64, 
 }
 
 func (db *PostgresDB) DeleteDeviceCertificate(ctx context.Context, userID int64, fingerprint []byte) error {
+	ctx, span := tracer.Start(ctx, "database.DeleteDeviceCertificate")
+	defer span.End()
+
 	ctx, cancel := context.WithTimeout(ctx, postgresQueryTimeout)
 	defer cancel()
 
@@ -641,6 +686,9 @@ func (db *PostgresDB) StoreClientDeliveryReceipts(ctx context.Context, networkID
 }
 
 func (db *PostgresDB) GetReadReceipt(ctx context.Context, networkID int64, name string) (*ReadReceipt, error) {
+	ctx, span := tracer.Start(ctx, "database.GetReadReceipt")
+	defer span.End()
+
 	ctx, cancel := context.WithTimeout(ctx, postgresQueryTimeout)
 	defer cancel()
 
@@ -661,6 +709,9 @@ func (db *PostgresDB) GetReadReceipt(ctx context.Context, networkID int64, name 
 }
 
 func (db *PostgresDB) StoreReadReceipt(ctx context.Context, networkID int64, receipt *ReadReceipt) error {
+	ctx, span := tracer.Start(ctx, "database.StoreReadReceipt")
+	defer span.End()
+
 	ctx, cancel := context.WithTimeout(ctx, postgresQueryTimeout)
 	defer cancel()
 
@@ -820,6 +871,9 @@ func (db *PostgresDB) DeleteWebPushSubscription(ctx context.Context, id int64) e
 }
 
 func (db *PostgresDB) GetMessageLastID(ctx context.Context, networkID int64, name string) (int64, error) {
+	ctx, span := tracer.Start(ctx, "database.GetMessageLastID")
+	defer span.End()
+
 	ctx, cancel := context.WithTimeout(ctx, postgresQueryTimeout)
 	defer cancel()
 
@@ -844,6 +898,9 @@ func (db *PostgresDB) GetMessageLastID(ctx context.Context, networkID int64, nam
 }
 
 func (db *PostgresDB) GetMessageTarget(ctx context.Context, networkID int64, target string) (*MessageTarget, error) {
+	ctx, span := tracer.Start(ctx, "database.GetMessageTarget")
+	defer span.End()
+
 	ctx, cancel := context.WithTimeout(ctx, postgresQueryTimeout)
 	defer cancel()
 
@@ -861,6 +918,9 @@ func (db *PostgresDB) GetMessageTarget(ctx context.Context, networkID int64, tar
 }
 
 func (db *PostgresDB) ListMessageTargets(ctx context.Context, networkID int64) ([]MessageTarget, error) {
+	ctx, span := tracer.Start(ctx, "database.ListMessageTargets")
+	defer span.End()
+
 	ctx, cancel := context.WithTimeout(ctx, postgresQueryTimeout)
 	defer cancel()
 
@@ -890,6 +950,9 @@ func (db *PostgresDB) ListMessageTargets(ctx context.Context, networkID int64) (
 }
 
 func (db *PostgresDB) StoreMessageTarget(ctx context.Context, networkID int64, mt *MessageTarget) error {
+	ctx, span := tracer.Start(ctx, "database.StoreMessageTarget")
+	defer span.End()
+
 	ctx, cancel := context.WithTimeout(ctx, postgresQueryTimeout)
 	defer cancel()
 
@@ -911,6 +974,9 @@ func (db *PostgresDB) StoreMessageTarget(ctx context.Context, networkID int64, m
 }
 
 func (db *PostgresDB) StoreMessages(ctx context.Context, networkID int64, name string, msgs []*irc.Message) ([]int64, error) {
+	ctx, span := tracer.Start(ctx, "database.StoreMessages")
+	defer span.End()
+
 	if len(msgs) == 0 {
 		return nil, nil
 	}
@@ -987,6 +1053,9 @@ func (db *PostgresDB) StoreMessages(ctx context.Context, networkID int64, name s
 }
 
 func (db *PostgresDB) ListMessageLastPerTarget(ctx context.Context, networkID int64, options *MessageOptions) ([]MessageTargetLast, error) {
+	ctx, span := tracer.Start(ctx, "database.ListMessageLastPerTarget")
+	defer span.End()
+
 	ctx, cancel := context.WithTimeout(ctx, postgresQueryTimeout)
 	defer cancel()
 
@@ -1061,6 +1130,9 @@ func (db *PostgresDB) ListMessageLastPerTarget(ctx context.Context, networkID in
 }
 
 func (db *PostgresDB) ListMessages(ctx context.Context, networkID int64, name string, options *MessageOptions) ([]*irc.Message, error) {
+	ctx, span := tracer.Start(ctx, "database.ListMessages")
+	defer span.End()
+
 	ctx, cancel := context.WithTimeout(ctx, postgresQueryTimeout)
 	defer cancel()
 

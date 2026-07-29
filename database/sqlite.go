@@ -169,6 +169,9 @@ func (db *SqliteDB) Stats(ctx context.Context) (*DatabaseStats, error) {
 }
 
 func (db *SqliteDB) ListUsers(ctx context.Context) ([]User, error) {
+	ctx, span := tracer.Start(ctx, "database.ListUsers")
+	defer span.End()
+
 	ctx, cancel := context.WithTimeout(ctx, sqliteQueryTimeout)
 	defer cancel()
 
@@ -203,6 +206,9 @@ func (db *SqliteDB) ListUsers(ctx context.Context) ([]User, error) {
 }
 
 func (db *SqliteDB) GetUser(ctx context.Context, username string) (*User, error) {
+	ctx, span := tracer.Start(ctx, "database.GetUser")
+	defer span.End()
+
 	ctx, cancel := context.WithTimeout(ctx, sqliteQueryTimeout)
 	defer cancel()
 
@@ -227,6 +233,9 @@ func (db *SqliteDB) GetUser(ctx context.Context, username string) (*User, error)
 }
 
 func (db *SqliteDB) GetUsernameByID(ctx context.Context, id int64) (string, error) {
+	ctx, span := tracer.Start(ctx, "database.GetUsernameByID")
+	defer span.End()
+
 	ctx, cancel := context.WithTimeout(ctx, sqliteQueryTimeout)
 	defer cancel()
 
@@ -270,6 +279,9 @@ func (db *SqliteDB) ListInactiveUsernames(ctx context.Context, limit time.Time) 
 }
 
 func (db *SqliteDB) StoreUser(ctx context.Context, user *User) error {
+	ctx, span := tracer.Start(ctx, "database.StoreUser")
+	defer span.End()
+
 	ctx, cancel := context.WithTimeout(ctx, sqliteQueryTimeout)
 	defer cancel()
 
@@ -314,6 +326,9 @@ func (db *SqliteDB) StoreUser(ctx context.Context, user *User) error {
 }
 
 func (db *SqliteDB) DeleteUser(ctx context.Context, id int64) error {
+	ctx, span := tracer.Start(ctx, "database.DeleteUser")
+	defer span.End()
+
 	ctx, cancel := context.WithTimeout(ctx, sqliteQueryTimeout)
 	defer cancel()
 
@@ -405,6 +420,9 @@ func (db *SqliteDB) DeleteUser(ctx context.Context, id int64) error {
 }
 
 func (db *SqliteDB) ListNetworks(ctx context.Context, userID int64) ([]Network, error) {
+	ctx, span := tracer.Start(ctx, "database.ListNetworks")
+	defer span.End()
+
 	ctx, cancel := context.WithTimeout(ctx, sqliteQueryTimeout)
 	defer cancel()
 
@@ -453,6 +471,9 @@ func (db *SqliteDB) ListNetworks(ctx context.Context, userID int64) ([]Network, 
 }
 
 func (db *SqliteDB) StoreNetwork(ctx context.Context, userID int64, network *Network) error {
+	ctx, span := tracer.Start(ctx, "database.StoreNetwork")
+	defer span.End()
+
 	ctx, cancel := context.WithTimeout(ctx, sqliteQueryTimeout)
 	defer cancel()
 
@@ -522,6 +543,9 @@ func (db *SqliteDB) StoreNetwork(ctx context.Context, userID int64, network *Net
 }
 
 func (db *SqliteDB) DeleteNetwork(ctx context.Context, id int64) error {
+	ctx, span := tracer.Start(ctx, "database.DeleteNetwork")
+	defer span.End()
+
 	ctx, cancel := context.WithTimeout(ctx, sqliteQueryTimeout)
 	defer cancel()
 
@@ -570,6 +594,9 @@ func (db *SqliteDB) DeleteNetwork(ctx context.Context, id int64) error {
 }
 
 func (db *SqliteDB) ListChannels(ctx context.Context, networkID int64) ([]Channel, error) {
+	ctx, span := tracer.Start(ctx, "database.ListChannels")
+	defer span.End()
+
 	ctx, cancel := context.WithTimeout(ctx, sqliteQueryTimeout)
 	defer cancel()
 
@@ -604,6 +631,9 @@ func (db *SqliteDB) ListChannels(ctx context.Context, networkID int64) ([]Channe
 }
 
 func (db *SqliteDB) StoreChannel(ctx context.Context, networkID int64, ch *Channel) error {
+	ctx, span := tracer.Start(ctx, "database.StoreChannel")
+	defer span.End()
+
 	ctx, cancel := context.WithTimeout(ctx, sqliteQueryTimeout)
 	defer cancel()
 
@@ -641,6 +671,9 @@ func (db *SqliteDB) StoreChannel(ctx context.Context, networkID int64, ch *Chann
 }
 
 func (db *SqliteDB) DeleteChannel(ctx context.Context, id int64) error {
+	ctx, span := tracer.Start(ctx, "database.DeleteChannel")
+	defer span.End()
+
 	ctx, cancel := context.WithTimeout(ctx, sqliteQueryTimeout)
 	defer cancel()
 
@@ -649,6 +682,9 @@ func (db *SqliteDB) DeleteChannel(ctx context.Context, id int64) error {
 }
 
 func (db *SqliteDB) GetDeviceCertificate(ctx context.Context, fingerprint []byte) (int64, *DeviceCertificate, error) {
+	ctx, span := tracer.Start(ctx, "database.GetDeviceCertificate")
+	defer span.End()
+
 	ctx, cancel := context.WithTimeout(ctx, sqliteQueryTimeout)
 	defer cancel()
 
@@ -672,6 +708,9 @@ func (db *SqliteDB) GetDeviceCertificate(ctx context.Context, fingerprint []byte
 }
 
 func (db *SqliteDB) ListDeviceCertificates(ctx context.Context, userID int64) ([]DeviceCertificate, error) {
+	ctx, span := tracer.Start(ctx, "database.ListDeviceCertificates")
+	defer span.End()
+
 	ctx, cancel := context.WithTimeout(ctx, sqliteQueryTimeout)
 	defer cancel()
 
@@ -702,6 +741,9 @@ func (db *SqliteDB) ListDeviceCertificates(ctx context.Context, userID int64) ([
 }
 
 func (db *SqliteDB) StoreDeviceCertificate(ctx context.Context, userID int64, cert *DeviceCertificate) error {
+	ctx, span := tracer.Start(ctx, "database.StoreDeviceCertificate")
+	defer span.End()
+
 	ctx, cancel := context.WithTimeout(ctx, sqliteQueryTimeout)
 	defer cancel()
 
@@ -740,6 +782,9 @@ func (db *SqliteDB) StoreDeviceCertificate(ctx context.Context, userID int64, ce
 }
 
 func (db *SqliteDB) DeleteDeviceCertificate(ctx context.Context, userID int64, fingerprint []byte) error {
+	ctx, span := tracer.Start(ctx, "database.DeleteDeviceCertificate")
+	defer span.End()
+
 	ctx, cancel := context.WithTimeout(ctx, sqliteQueryTimeout)
 	defer cancel()
 
@@ -816,6 +861,9 @@ func (db *SqliteDB) StoreClientDeliveryReceipts(ctx context.Context, networkID i
 }
 
 func (db *SqliteDB) GetReadReceipt(ctx context.Context, networkID int64, name string) (*ReadReceipt, error) {
+	ctx, span := tracer.Start(ctx, "database.GetReadReceipt")
+	defer span.End()
+
 	ctx, cancel := context.WithTimeout(ctx, sqliteQueryTimeout)
 	defer cancel()
 
@@ -840,6 +888,9 @@ func (db *SqliteDB) GetReadReceipt(ctx context.Context, networkID int64, name st
 }
 
 func (db *SqliteDB) StoreReadReceipt(ctx context.Context, networkID int64, receipt *ReadReceipt) error {
+	ctx, span := tracer.Start(ctx, "database.StoreReadReceipt")
+	defer span.End()
+
 	ctx, cancel := context.WithTimeout(ctx, sqliteQueryTimeout)
 	defer cancel()
 
@@ -1002,6 +1053,9 @@ func (db *SqliteDB) DeleteWebPushSubscription(ctx context.Context, id int64) err
 }
 
 func (db *SqliteDB) GetMessageLastID(ctx context.Context, networkID int64, name string) (int64, error) {
+	ctx, span := tracer.Start(ctx, "database.GetMessageLastID")
+	defer span.End()
+
 	ctx, cancel := context.WithTimeout(ctx, sqliteQueryTimeout)
 	defer cancel()
 
@@ -1023,6 +1077,9 @@ func (db *SqliteDB) GetMessageLastID(ctx context.Context, networkID int64, name 
 }
 
 func (db *SqliteDB) GetMessageTarget(ctx context.Context, networkID int64, target string) (*MessageTarget, error) {
+	ctx, span := tracer.Start(ctx, "database.GetMessageTarget")
+	defer span.End()
+
 	ctx, cancel := context.WithTimeout(ctx, sqliteQueryTimeout)
 	defer cancel()
 
@@ -1042,6 +1099,9 @@ func (db *SqliteDB) GetMessageTarget(ctx context.Context, networkID int64, targe
 }
 
 func (db *SqliteDB) ListMessageTargets(ctx context.Context, networkID int64) ([]MessageTarget, error) {
+	ctx, span := tracer.Start(ctx, "database.ListMessageTargets")
+	defer span.End()
+
 	ctx, cancel := context.WithTimeout(ctx, sqliteQueryTimeout)
 	defer cancel()
 
@@ -1072,6 +1132,9 @@ func (db *SqliteDB) ListMessageTargets(ctx context.Context, networkID int64) ([]
 }
 
 func (db *SqliteDB) StoreMessageTarget(ctx context.Context, networkID int64, mt *MessageTarget) error {
+	ctx, span := tracer.Start(ctx, "database.StoreMessageTarget")
+	defer span.End()
+
 	ctx, cancel := context.WithTimeout(ctx, sqliteQueryTimeout)
 	defer cancel()
 
@@ -1106,6 +1169,9 @@ func (db *SqliteDB) StoreMessageTarget(ctx context.Context, networkID int64, mt 
 }
 
 func (db *SqliteDB) StoreMessages(ctx context.Context, networkID int64, name string, msgs []*irc.Message) ([]int64, error) {
+	ctx, span := tracer.Start(ctx, "database.StoreMessages")
+	defer span.End()
+
 	if len(msgs) == 0 {
 		return nil, nil
 	}
@@ -1183,6 +1249,9 @@ func (db *SqliteDB) StoreMessages(ctx context.Context, networkID int64, name str
 }
 
 func (db *SqliteDB) ListMessageLastPerTarget(ctx context.Context, networkID int64, options *MessageOptions) ([]MessageTargetLast, error) {
+	ctx, span := tracer.Start(ctx, "database.ListMessageLastPerTarget")
+	defer span.End()
+
 	ctx, cancel := context.WithTimeout(ctx, sqliteQueryTimeout)
 	defer cancel()
 
@@ -1255,6 +1324,9 @@ func (db *SqliteDB) ListMessageLastPerTarget(ctx context.Context, networkID int6
 }
 
 func (db *SqliteDB) ListMessages(ctx context.Context, networkID int64, name string, options *MessageOptions) ([]*irc.Message, error) {
+	ctx, span := tracer.Start(ctx, "database.ListMessages")
+	defer span.End()
+
 	ctx, cancel := context.WithTimeout(ctx, sqliteQueryTimeout)
 	defer cancel()
 

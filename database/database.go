@@ -10,9 +10,12 @@ import (
 	"time"
 
 	"github.com/prometheus/client_golang/prometheus"
+	"go.opentelemetry.io/otel"
 	"golang.org/x/crypto/bcrypt"
 	"gopkg.in/irc.v4"
 )
+
+var tracer = otel.Tracer("codeberg.org/emersion/soju/database")
 
 var ErrDuplicateDeviceCertificate = fmt.Errorf("duplicate device certificate")
 
