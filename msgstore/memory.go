@@ -73,6 +73,9 @@ func (ms *memoryMessageStore) get(network *database.Network, entity string) *mes
 }
 
 func (ms *memoryMessageStore) LastMsgID(ctx context.Context, network *database.Network, entity string, t time.Time) (string, error) {
+	ctx, span := tracer.Start(ctx, "msgstore.LastMsgID")
+	defer span.End()
+
 	var seq uint64
 	k := ringBufferKey{networkID: network.ID, entity: entity}
 	if rb, ok := ms.buffers[k]; ok {
@@ -82,6 +85,9 @@ func (ms *memoryMessageStore) LastMsgID(ctx context.Context, network *database.N
 }
 
 func (ms *memoryMessageStore) Append(ctx context.Context, network *database.Network, entity string, msg *irc.Message) (string, error) {
+	ctx, span := tracer.Start(ctx, "msgstore.Append")
+	defer span.End()
+
 	switch msg.Command {
 	case "PRIVMSG", "NOTICE":
 		// Only append these messages, because LoadLatestID shouldn't return
@@ -102,6 +108,9 @@ func (ms *memoryMessageStore) Append(ctx context.Context, network *database.Netw
 }
 
 func (ms *memoryMessageStore) LoadLatestID(ctx context.Context, id string, options *LoadMessageOptions) ([]*irc.Message, error) {
+	ctx, span := tracer.Start(ctx, "msgstore.LoadLatestID")
+	defer span.End()
+
 	if options.Events {
 		return nil, fmt.Errorf("events are unsupported for memory message store")
 	}

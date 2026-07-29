@@ -8,10 +8,13 @@ import (
 	"time"
 
 	"git.sr.ht/~sircmpwn/go-bare"
+	"go.opentelemetry.io/otel"
 	"gopkg.in/irc.v4"
 
 	"codeberg.org/emersion/soju/database"
 )
+
+var tracer = otel.Tracer("codeberg.org/emersion/soju/msgstore")
 
 type Driver string
 

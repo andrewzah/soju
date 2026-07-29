@@ -54,6 +54,9 @@ func (ms *dbMessageStore) Close() error {
 }
 
 func (ms *dbMessageStore) LastMsgID(ctx context.Context, network *database.Network, entity string, t time.Time) (string, error) {
+	ctx, span := tracer.Start(ctx, "msgstore.LastMsgID")
+	defer span.End()
+
 	// TODO: what should we do with t?
 
 	id, err := ms.db.GetMessageLastID(ctx, network.ID, entity)
@@ -64,6 +67,9 @@ func (ms *dbMessageStore) LastMsgID(ctx context.Context, network *database.Netwo
 }
 
 func (ms *dbMessageStore) LoadLatestID(ctx context.Context, id string, options *LoadMessageOptions) ([]*irc.Message, error) {
+	ctx, span := tracer.Start(ctx, "msgstore.LoadLatestID")
+	defer span.End()
+
 	msgID, err := parseDBMsgID(id)
 	if err != nil {
 		return nil, err
@@ -81,6 +87,9 @@ func (ms *dbMessageStore) LoadLatestID(ctx context.Context, id string, options *
 }
 
 func (ms *dbMessageStore) Append(ctx context.Context, network *database.Network, entity string, msg *irc.Message) (string, error) {
+	ctx, span := tracer.Start(ctx, "msgstore.Append")
+	defer span.End()
+
 	ids, err := ms.db.StoreMessages(ctx, network.ID, entity, []*irc.Message{msg})
 	if err != nil {
 		return "", err
@@ -89,6 +98,9 @@ func (ms *dbMessageStore) Append(ctx context.Context, network *database.Network,
 }
 
 func (ms *dbMessageStore) ListTargets(ctx context.Context, network *database.Network, start, end time.Time, limit int, events bool) ([]ChatHistoryTarget, error) {
+	ctx, span := tracer.Start(ctx, "msgstore.ListTargets")
+	defer span.End()
+
 	var opts *database.MessageOptions
 	if start.Before(end) {
 		opts = &database.MessageOptions{
@@ -121,6 +133,9 @@ func (ms *dbMessageStore) ListTargets(ctx context.Context, network *database.Net
 }
 
 func (ms *dbMessageStore) LoadBeforeTime(ctx context.Context, start, end time.Time, options *LoadMessageOptions) ([]*irc.Message, error) {
+	ctx, span := tracer.Start(ctx, "msgstore.LoadBeforeTime")
+	defer span.End()
+
 	l, err := ms.db.ListMessages(ctx, options.Network.ID, options.Entity, &database.MessageOptions{
 		AfterTime:  end,
 		BeforeTime: start,
@@ -135,6 +150,9 @@ func (ms *dbMessageStore) LoadBeforeTime(ctx context.Context, start, end time.Ti
 }
 
 func (ms *dbMessageStore) LoadAfterTime(ctx context.Context, start, end time.Time, options *LoadMessageOptions) ([]*irc.Message, error) {
+	ctx, span := tracer.Start(ctx, "msgstore.LoadAfterTime")
+	defer span.End()
+
 	l, err := ms.db.ListMessages(ctx, options.Network.ID, options.Entity, &database.MessageOptions{
 		AfterTime:  start,
 		BeforeTime: end,
@@ -148,6 +166,9 @@ func (ms *dbMessageStore) LoadAfterTime(ctx context.Context, start, end time.Tim
 }
 
 func (ms *dbMessageStore) Search(ctx context.Context, network *database.Network, options *SearchMessageOptions) ([]*irc.Message, error) {
+	ctx, span := tracer.Start(ctx, "msgstore.Search")
+	defer span.End()
+
 	l, err := ms.db.ListMessages(ctx, network.ID, options.In, &database.MessageOptions{
 		AfterTime:  options.Start,
 		BeforeTime: options.End,

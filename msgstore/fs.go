@@ -130,6 +130,9 @@ func nextFSMsgID(network *database.Network, entity string, t time.Time, f *os.Fi
 }
 
 func (ms *fsMessageStore) LastMsgID(ctx context.Context, network *database.Network, entity string, t time.Time) (string, error) {
+	ctx, span := tracer.Start(ctx, "msgstore.LastMsgID")
+	defer span.End()
+
 	p := ms.logPath(network, entity, t)
 	fi, err := os.Stat(p)
 	if os.IsNotExist(err) {
@@ -141,6 +144,9 @@ func (ms *fsMessageStore) LastMsgID(ctx context.Context, network *database.Netwo
 }
 
 func (ms *fsMessageStore) Append(ctx context.Context, network *database.Network, entity string, msg *irc.Message) (string, error) {
+	ctx, span := tracer.Start(ctx, "msgstore.Append")
+	defer span.End()
+
 	var t time.Time
 	if tag, ok := msg.Tags["time"]; ok {
 		var err error
@@ -355,6 +361,9 @@ func (ms *fsMessageStore) getBeforeTime(ctx context.Context, start time.Time, en
 }
 
 func (ms *fsMessageStore) LoadBeforeTime(ctx context.Context, start time.Time, end time.Time, options *LoadMessageOptions) ([]*irc.Message, error) {
+	ctx, span := tracer.Start(ctx, "msgstore.LoadBeforeTime")
+	defer span.End()
+
 	return ms.getBeforeTime(ctx, start, end, options, nil)
 }
 
@@ -393,10 +402,16 @@ func (ms *fsMessageStore) getAfterTime(ctx context.Context, start time.Time, end
 }
 
 func (ms *fsMessageStore) LoadAfterTime(ctx context.Context, start time.Time, end time.Time, options *LoadMessageOptions) ([]*irc.Message, error) {
+	ctx, span := tracer.Start(ctx, "msgstore.LoadAfterTime")
+	defer span.End()
+
 	return ms.getAfterTime(ctx, start, end, options, nil)
 }
 
 func (ms *fsMessageStore) LoadLatestID(ctx context.Context, id string, options *LoadMessageOptions) ([]*irc.Message, error) {
+	ctx, span := tracer.Start(ctx, "msgstore.LoadLatestID")
+	defer span.End()
+
 	var afterTime time.Time
 	var afterOffset int64
 	if id != "" {
@@ -447,6 +462,9 @@ func (ms *fsMessageStore) LoadLatestID(ctx context.Context, id string, options *
 }
 
 func (ms *fsMessageStore) ListTargets(ctx context.Context, network *database.Network, start, end time.Time, limit int, events bool) ([]ChatHistoryTarget, error) {
+	ctx, span := tracer.Start(ctx, "msgstore.ListTargets")
+	defer span.End()
+
 	start = start.In(time.Local)
 	end = end.In(time.Local)
 	rootPath := filepath.Join(ms.root, EscapeFilename(network.GetName()))
@@ -526,6 +544,9 @@ func (ms *fsMessageStore) ListTargets(ctx context.Context, network *database.Net
 }
 
 func (ms *fsMessageStore) Search(ctx context.Context, network *database.Network, opts *SearchMessageOptions) ([]*irc.Message, error) {
+	ctx, span := tracer.Start(ctx, "msgstore.Search")
+	defer span.End()
+
 	text := strings.ToLower(opts.Text)
 	selector := func(m *irc.Message) bool {
 		if opts.From != "" && m.Name != opts.From {
