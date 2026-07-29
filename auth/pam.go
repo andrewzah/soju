@@ -24,6 +24,9 @@ func newPAM() (*Authenticator, error) {
 }
 
 func (pamAuth) AuthPlain(ctx context.Context, db database.Database, username, password string) error {
+	ctx, span := tracer.Start(ctx, "auth.AuthPlain")
+	defer span.End()
+
 	t, err := pam.StartFunc("soju", username, func(s pam.Style, msg string) (string, error) {
 		switch s {
 		case pam.PromptEchoOff:

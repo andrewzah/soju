@@ -16,6 +16,9 @@ func NewInternal() *Authenticator {
 }
 
 func (internal) AuthPlain(ctx context.Context, db database.Database, username, password string) error {
+	ctx, span := tracer.Start(ctx, "auth.AuthPlain")
+	defer span.End()
+
 	u, err := db.GetUser(ctx, username)
 	if err != nil {
 		return newInvalidCredentialsError(fmt.Errorf("user not found: %w", err))

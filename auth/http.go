@@ -26,6 +26,9 @@ func newHTTP(url string) (*Authenticator, error) {
 }
 
 func (auth *httpAuth) AuthPlain(ctx context.Context, db database.Database, username, password string) error {
+	ctx, span := tracer.Start(ctx, "auth.AuthPlain")
+	defer span.End()
+
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, auth.url, nil)
 	if err != nil {
 		return fmt.Errorf("failed to create HTTP auth request: %v", err)

@@ -6,8 +6,12 @@ import (
 	"net"
 	"net/http"
 
+	"go.opentelemetry.io/otel"
+
 	"codeberg.org/emersion/soju/database"
 )
+
+var tracer = otel.Tracer("codeberg.org/emersion/soju/auth")
 
 const ContextDownstreamAddressKey = "downstream-address"
 
@@ -29,6 +33,9 @@ type OAuthPlainAuthenticator struct {
 }
 
 func (auth OAuthPlainAuthenticator) AuthPlain(ctx context.Context, db database.Database, username, password string) error {
+	ctx, span := tracer.Start(ctx, "auth.AuthPlain")
+	defer span.End()
+
 	effectiveUsername, err := auth.OAuthBearer.AuthOAuthBearer(ctx, db, password)
 	if err != nil {
 		return err

@@ -83,6 +83,9 @@ func newOAuth2(authURL string) (*Authenticator, error) {
 }
 
 func (auth *oauth2) AuthOAuthBearer(ctx context.Context, db database.Database, token string) (username string, err error) {
+	ctx, span := tracer.Start(ctx, "auth.AuthOAuthBearer")
+	defer span.End()
+
 	reqValues := make(url.Values)
 	reqValues.Set("token", token)
 
