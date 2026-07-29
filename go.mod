@@ -7,6 +7,7 @@ require (
 	codeberg.org/emersion/go-sqlite3-fts5 v0.0.0-20260220133449-ece3e19d8830
 	git.sr.ht/~sircmpwn/go-bare v0.0.0-20260710064527-109149d5bf76
 	github.com/SherClockHolmes/webpush-go v1.4.0
+	github.com/awnumar/memcall v0.5.0
 	github.com/coder/websocket v1.8.15
 	github.com/emersion/go-sasl v0.0.0-20241020182733-b788ff22d5a6
 	github.com/lib/pq v1.12.3
