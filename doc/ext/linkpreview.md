@@ -54,6 +54,7 @@ Clients SHOULD debounce or deduplicate preview requests when multiple messages c
 The response is a standard [oEmbed] response.
 Servers MUST support the JSON response format.
 Servers MAY support the XML response format.
+External URLs like the `thumbnail_url` MUST be proxied through the server to avoid leaking the client's IP address.
 
 ### Error handling
 
