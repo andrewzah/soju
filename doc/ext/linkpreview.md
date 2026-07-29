@@ -108,7 +108,9 @@ Example response for a link:
       "version": "1.0",
       "title": "Example Article",
       "description": "An interesting article about IRC.",
-      "thumbnail_url": "https://example.com/thumbnail.jpg"
+      "thumbnail_url": "https://example.com/thumbnail.jpg",
+	  "thumbnail_width": 300,
+	  "thumbnail_height": 200
     }
 
 Example response for a video:
