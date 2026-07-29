@@ -22,6 +22,9 @@ func (fs *fileuploadHTTP) load(ctx context.Context, filename string) (basename s
 }
 
 func (fs *fileuploadHTTP) store(ctx context.Context, r io.Reader, username, mimeType, origBasename string) (out string, err error) {
+	ctx, span := tracer.Start(ctx, "fileupload.store")
+	defer span.End()
+
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, fs.url, r)
 	if err != nil {
 		return "", err

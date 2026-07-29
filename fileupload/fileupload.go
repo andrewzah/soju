@@ -14,9 +14,13 @@ import (
 	"strings"
 	"time"
 
+	"go.opentelemetry.io/otel"
+
 	"codeberg.org/emersion/soju/auth"
 	"codeberg.org/emersion/soju/database"
 )
+
+var tracer = otel.Tracer("codeberg.org/emersion/soju/fileupload")
 
 const maxSize = 50 * 1024 * 1024 // 50 MiB
 

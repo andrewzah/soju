@@ -20,6 +20,9 @@ type fileuploadFS struct {
 var _ Uploader = (*fileuploadFS)(nil)
 
 func (fs *fileuploadFS) load(ctx context.Context, filename string) (basename string, modTime time.Time, content io.ReadSeekCloser, err error) {
+	ctx, span := tracer.Start(ctx, "fileupload.load")
+	defer span.End()
+
 	f, err := os.Open(filepath.Join(fs.dir, filepath.FromSlash(filename)))
 	if err != nil {
 		return "", time.Time{}, nil, &httpError{
@@ -46,6 +49,9 @@ func (fs *fileuploadFS) load(ctx context.Context, filename string) (basename str
 }
 
 func (fs *fileuploadFS) store(ctx context.Context, r io.Reader, username, mimeType, origBasename string) (out string, err error) {
+	ctx, span := tracer.Start(ctx, "fileupload.store")
+	defer span.End()
+
 	var suffix string
 	if filepath.Ext(origBasename) == "" && mimeType != "" {
 		if ext, ok := primaryExts[mimeType]; ok {
