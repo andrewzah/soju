@@ -395,7 +395,7 @@ func listenAndServeIRC(srv *soju.Server, label, network, addr string, tlsConfig 
 	lc := net.ListenConfig{
 		KeepAlive: downstreamKeepAlive,
 	}
-	ln, err := lc.Listen(context.Background(), network, addr)
+	ln, err := listenAll(context.Background(), &lc, network, addr)
 	if err != nil {
 		log.Fatalf("failed to start TLS listener on %q: %v", label, err)
 	}
@@ -430,7 +430,7 @@ func listenAndServeAdmin(srv *soju.Server, label, path string) {
 }
 
 func listenAndServeHTTP(h http.Handler, label, network, addr string, tlsConfig *tls.Config) *http.Server {
-	ln, err := net.Listen(network, addr)
+	ln, err := listenAll(context.Background(), &net.ListenConfig{}, network, addr)
 	if err != nil {
 		log.Fatalf("failed to start listener on %q: %v", label, err)
 	}
@@ -455,7 +455,7 @@ func listenAndServeHTTP(h http.Handler, label, network, addr string, tlsConfig *
 }
 
 func listenAndServeIdent(srv *soju.Server, label, network, addr string) {
-	ln, err := net.Listen(network, addr)
+	ln, err := listenAll(context.Background(), &net.ListenConfig{}, network, addr)
 	if err != nil {
 		log.Fatalf("failed to start listener on %q: %v", label, err)
 	}

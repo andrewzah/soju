@@ -1,0 +1,154 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"net"
+	"sync"
+)
+
+// multiListener is a net.Listener which combines several underlying listeners.
+//
+// Provides a unified interface across kernels with traditional single-family
+// sockets and kernels with sockets which allow listening on multiple addresses
+// with a single socket.
+type multiListener struct {
+	listeners []net.Listener
+
+	ch        chan acceptResult
+	done      chan struct{}
+	closeOnce sync.Once
+}
+
+type acceptResult struct {
+	conn net.Conn
+	err  error
+}
+
+func newMultiListener(listeners []net.Listener) net.Listener {
+	ln := &multiListener{
+		listeners: listeners,
+		ch:        make(chan acceptResult),
+		done:      make(chan struct{}),
+	}
+	for _, sub := range listeners {
+		go ln.accept(sub)
+	}
+	return ln
+}
+
+func (ln *multiListener) accept(sub net.Listener) {
+	for {
+		conn, err := sub.Accept()
+		select {
+		case ln.ch <- acceptResult{conn, err}:
+		case <-ln.done:
+			if conn != nil {
+				conn.Close()
+			}
+			return
+		}
+		if errors.Is(err, net.ErrClosed) {
+			return
+		}
+	}
+}
+
+func (ln *multiListener) Accept() (net.Conn, error) {
+	select {
+	case <-ln.done:
+		return nil, net.ErrClosed
+	case res := <-ln.ch:
+		return res.conn, res.err
+	}
+}
+
+func (ln *multiListener) Close() error {
+	ln.closeOnce.Do(func() {
+		close(ln.done)
+	})
+	var err error
+	for _, sub := range ln.listeners {
+		if closeErr := sub.Close(); closeErr != nil && err == nil {
+			err = closeErr
+		}
+	}
+	return err
+}
+
+func (ln *multiListener) Addr() net.Addr {
+	return ln.listeners[0].Addr()
+}
+
+// listenAll binds a listener for the provided network and address.
+//
+// Network "tcp" here is taken to mean "tcp4"+"tcp6", regardless of the
+// current kernel's convention. A separate inner listener is set up for each
+// matching address family and address.
+func listenAll(ctx context.Context, lc *net.ListenConfig, network, address string) (net.Listener, error) {
+	if network != "tcp" {
+		return lc.Listen(ctx, network, address)
+	}
+
+	host, port, err := net.SplitHostPort(address)
+	if err != nil {
+		return nil, err
+	}
+
+	type target struct {
+		network string
+		host    string
+	}
+	var targets []target
+
+	switch {
+	case host == "":
+		// Wildcard: bind both address families explicitly.
+		targets = []target{
+			{"tcp4", "0.0.0.0"},
+			{"tcp6", "::"},
+		}
+	case net.ParseIP(host) != nil:
+		targets = []target{{tcpNetworkForIP(host), host}}
+	default:
+		// Hostname: resolve it and bind every returned address.
+		addrs, err := net.DefaultResolver.LookupIPAddr(ctx, host)
+		if err != nil {
+			return nil, err
+		}
+		seen := make(map[string]struct{}) // Set of seen addresses.
+		for _, addr := range addrs {
+			ip := addr.String()
+			if _, ok := seen[ip]; ok {
+				continue
+			}
+			seen[ip] = struct{}{}
+			targets = append(targets, target{tcpNetworkForIP(addr.IP.String()), ip})
+		}
+	}
+
+	var listeners []net.Listener
+	for _, t := range targets {
+		ln, err := lc.Listen(ctx, t.network, net.JoinHostPort(t.host, port))
+		if err != nil {
+			for _, ln := range listeners {
+				ln.Close()
+			}
+			return nil, err
+		}
+		listeners = append(listeners, ln)
+	}
+
+	if len(listeners) == 1 {
+		return listeners[0], nil
+	}
+	return newMultiListener(listeners), nil
+}
+
+// tcpNetworkForIP returns "tcp4" or "tcp6" acording to the provided IP address.
+func tcpNetworkForIP(ip string) string {
+	if parsed := net.ParseIP(ip); parsed != nil && parsed.To4() == nil {
+		return "tcp6"
+	}
+	return "tcp4"
+}
