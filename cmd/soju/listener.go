@@ -19,6 +19,7 @@ type multiListener struct {
 	ch        chan acceptResult
 	done      chan struct{}
 	closeOnce sync.Once
+	wg        sync.WaitGroup
 }
 
 type acceptResult struct {
@@ -32,6 +33,7 @@ func newMultiListener(listeners []net.Listener) net.Listener {
 		ch:        make(chan acceptResult),
 		done:      make(chan struct{}),
 	}
+	ln.wg.Add(len(listeners))
 	for _, sub := range listeners {
 		go ln.accept(sub)
 	}
@@ -39,6 +41,7 @@ func newMultiListener(listeners []net.Listener) net.Listener {
 }
 
 func (ln *multiListener) accept(sub net.Listener) {
+	defer ln.wg.Done()
 	for {
 		conn, err := sub.Accept()
 		select {
@@ -74,6 +77,9 @@ func (ln *multiListener) Close() error {
 			errs = append(errs, err)
 		}
 	}
+	// Wait for all accept goroutines to exit, ensuring that Accept()
+	// always returns net.ErrClosed after this method returns.
+	ln.wg.Wait()
 	return errors.Join(errs...)
 }
 
