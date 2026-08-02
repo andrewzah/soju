@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net"
+	"strings"
 	"sync"
 )
 
@@ -67,17 +68,41 @@ func (ln *multiListener) Close() error {
 	ln.closeOnce.Do(func() {
 		close(ln.done)
 	})
-	var err error
+	var errs []error
 	for _, sub := range ln.listeners {
-		if closeErr := sub.Close(); closeErr != nil && err == nil {
-			err = closeErr
+		if err := sub.Close(); err != nil {
+			errs = append(errs, err)
 		}
 	}
-	return err
+	return errors.Join(errs...)
 }
 
 func (ln *multiListener) Addr() net.Addr {
-	return ln.listeners[0].Addr()
+	addrs := make([]net.Addr, len(ln.listeners))
+	for i, sub := range ln.listeners {
+		addrs[i] = sub.Addr()
+	}
+	return multiAddr(addrs)
+}
+
+// multiAddr combines the addresses of all underlying listeners.
+// It is only meant for display and is not a valid target for Dial.
+type multiAddr []net.Addr
+
+func (a multiAddr) Network() string {
+	networks := make([]string, len(a))
+	for i, addr := range a {
+		networks[i] = addr.Network()
+	}
+	return strings.Join(networks, "+")
+}
+
+func (a multiAddr) String() string {
+	addrs := make([]string, len(a))
+	for i, addr := range a {
+		addrs[i] = addr.String()
+	}
+	return strings.Join(addrs, ", ")
 }
 
 // listenAll binds a listener for the provided network and address.
@@ -101,16 +126,15 @@ func listenAll(ctx context.Context, lc *net.ListenConfig, network, address strin
 	}
 	var targets []target
 
-	switch {
-	case host == "":
+	if host == "" {
 		// Wildcard: bind both address families explicitly.
 		targets = []target{
 			{"tcp4", "0.0.0.0"},
 			{"tcp6", "::"},
 		}
-	case net.ParseIP(host) != nil:
-		targets = []target{{tcpNetworkForIP(host), host}}
-	default:
+	} else if ip := net.ParseIP(host); ip != nil {
+		targets = []target{{tcpNetworkForIP(ip), host}}
+	} else {
 		// Hostname: resolve it and bind every returned address.
 		addrs, err := net.DefaultResolver.LookupIPAddr(ctx, host)
 		if err != nil {
@@ -123,7 +147,7 @@ func listenAll(ctx context.Context, lc *net.ListenConfig, network, address strin
 				continue
 			}
 			seen[ip] = struct{}{}
-			targets = append(targets, target{tcpNetworkForIP(addr.IP.String()), ip})
+			targets = append(targets, target{tcpNetworkForIP(addr.IP), ip})
 		}
 	}
 
@@ -146,9 +170,9 @@ func listenAll(ctx context.Context, lc *net.ListenConfig, network, address strin
 }
 
 // tcpNetworkForIP returns "tcp4" or "tcp6" acording to the provided IP address.
-func tcpNetworkForIP(ip string) string {
-	if parsed := net.ParseIP(ip); parsed != nil && parsed.To4() == nil {
-		return "tcp6"
+func tcpNetworkForIP(ip net.IP) string {
+	if ip.To4() != nil {
+		return "tcp4"
 	}
-	return "tcp4"
+	return "tcp6"
 }
