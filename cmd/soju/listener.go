@@ -19,6 +19,7 @@ type multiListener struct {
 	ch        chan acceptResult
 	done      chan struct{}
 	closeOnce sync.Once
+	closeErr  error
 	wg        sync.WaitGroup
 }
 
@@ -44,15 +45,18 @@ func (ln *multiListener) accept(sub net.Listener) {
 	defer ln.wg.Done()
 	for {
 		conn, err := sub.Accept()
-		select {
-		case ln.ch <- acceptResult{conn, err}:
-		case <-ln.done:
-			if conn != nil {
-				conn.Close()
+		if err != nil {
+			ln.closeListeners()
+			select {
+			case ln.ch <- acceptResult{err: err}:
+			case <-ln.done:
 			}
 			return
 		}
-		if errors.Is(err, net.ErrClosed) {
+		select {
+		case ln.ch <- acceptResult{conn: conn}:
+		case <-ln.done:
+			conn.Close()
 			return
 		}
 	}
@@ -67,20 +71,24 @@ func (ln *multiListener) Accept() (net.Conn, error) {
 	}
 }
 
-func (ln *multiListener) Close() error {
+// closeListeners closes done and every sub-listener exactly once.
+func (ln *multiListener) closeListeners() {
 	ln.closeOnce.Do(func() {
 		close(ln.done)
-	})
-	var errs []error
-	for _, sub := range ln.listeners {
-		if err := sub.Close(); err != nil {
-			errs = append(errs, err)
+		var errs []error
+		for _, sub := range ln.listeners {
+			if err := sub.Close(); err != nil {
+				errs = append(errs, err)
+			}
 		}
-	}
-	// Wait for all accept goroutines to exit, ensuring that Accept()
-	// always returns net.ErrClosed after this method returns.
+		ln.closeErr = errors.Join(errs...)
+	})
+}
+
+func (ln *multiListener) Close() error {
+	ln.closeListeners()
 	ln.wg.Wait()
-	return errors.Join(errs...)
+	return ln.closeErr
 }
 
 func (ln *multiListener) Addr() net.Addr {
