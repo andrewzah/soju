@@ -383,8 +383,8 @@ func connectToUpstream(ctx context.Context, network *network) (*upstreamConn, er
 
 func dialTCP(ctx context.Context, user *user, addr string) (net.Conn, error) {
 	var dialer net.Dialer
-	upstreamUserIPs := user.srv.Config().UpstreamUserIPs
-	if len(upstreamUserIPs) > 0 {
+	config := user.srv.Config()
+	if config.UpstreamIPv4 != nil || config.UpstreamIPv6 != nil || len(config.UpstreamUserIPs) > 0 {
 		host, port, err := net.SplitHostPort(addr)
 		if err != nil {
 			return nil, err

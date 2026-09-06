@@ -90,6 +90,8 @@ type BasicServer struct {
 	AcceptProxyIPs            IPSet
 	AcceptProxyUnix           bool
 	MaxUserNetworks           int
+	UpstreamIPv4              *net.IP
+	UpstreamIPv6              *net.IP
 	UpstreamUserIPs           []*net.IPNet
 	DisableInactiveUsersDelay time.Duration
 	MessageExpiry             time.Duration
@@ -156,6 +158,7 @@ func Load(filename string) (*Server, error) {
 		AcceptProxyIP       []string `scfg:"accept-proxy-ip"`
 		AcceptProxyUnix     string   `scfg:"accept-proxy-unix"`
 		MaxUserNetworks     int      `scfg:"max-user-networks"`
+		UpstreamIP          []string `scfg:"upstream-ip"`
 		UpstreamUserIP      []string `scfg:"upstream-user-ip"`
 		DisableInactiveUser string   `scfg:"disable-inactive-user"`
 		MessageExpiry       string   `scfg:"message-expiry"`
@@ -289,6 +292,23 @@ func Load(filename string) (*Server, error) {
 		srv.AcceptProxyUnix = b
 	}
 	srv.MaxUserNetworks = raw.MaxUserNetworks
+	for _, s := range raw.UpstreamIP {
+		ip := net.ParseIP(s)
+		if ip == nil {
+			return nil, fmt.Errorf("directive upstream-ip: failed to parse IP: %v", err)
+		}
+		if ip.To4() == nil {
+			if srv.UpstreamIPv6 != nil {
+				return nil, fmt.Errorf("directive upstream-ip: found two IPv6s")
+			}
+			srv.UpstreamIPv6 = &ip
+		} else {
+			if srv.UpstreamIPv4 != nil {
+				return nil, fmt.Errorf("directive upstream-ip: found two IPv4s")
+			}
+			srv.UpstreamIPv4 = &ip
+		}
+	}
 	var hasIPv4, hasIPv6 bool
 	for _, s := range raw.UpstreamUserIP {
 		_, n, err := net.ParseCIDR(s)

@@ -1358,12 +1358,20 @@ func (u *user) FormatServerTime(t time.Time) string {
 // localTCPAddr returns the local address to use when connecting to a host.
 // A nil address is returned when the OS should automatically pick one.
 func (u *user) localTCPAddr(remoteIP net.IP) (*net.TCPAddr, error) {
-	upstreamUserIPs := u.srv.Config().UpstreamUserIPs
+	config := u.srv.Config()
+	wantIPv6 := remoteIP.To4() == nil
+
+	if wantIPv6 && config.UpstreamIPv6 != nil {
+		return &net.TCPAddr{IP: *config.UpstreamIPv6}, nil
+	} else if config.UpstreamIPv4 != nil {
+		return &net.TCPAddr{IP: *config.UpstreamIPv4}, nil
+	}
+
+	upstreamUserIPs := config.UpstreamUserIPs
 	if len(upstreamUserIPs) == 0 {
 		return nil, nil
 	}
 
-	wantIPv6 := remoteIP.To4() == nil
 	var ipNet *net.IPNet
 	for _, in := range upstreamUserIPs {
 		if wantIPv6 == (in.IP.To4() == nil) {
