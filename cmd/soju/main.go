@@ -10,6 +10,7 @@ import (
 	"net"
 	"net/http"
 	_ "net/http/pprof"
+	"net/netip"
 	"net/url"
 	"os"
 	"os/signal"
@@ -237,7 +238,10 @@ func main() {
 			addr := withDefaultPort(u.Host, "6697")
 			listenAndServeIRC(srv, listen, "tcp", addr, tlsCfg)
 		case "irc":
-			if u.Hostname() != "localhost" {
+			isLocalhost, err := urlIsLocalhost(u)
+			if err != nil {
+				log.Fatalf("Failed to parse host in URI %q: %v", listen, err)
+			} else if !isLocalhost {
 				log.Fatalf("Plain-text IRC listening host must be localhost unless marked as insecure")
 			}
 			fallthrough
@@ -268,7 +272,10 @@ func main() {
 			httpSrv := listenAndServeHTTP(srv, listen, "tcp", addr, tlsCfg)
 			httpServers = append(httpServers, httpSrv)
 		case "ws":
-			if u.Hostname() != "localhost" {
+			isLocalhost, err := urlIsLocalhost(u)
+			if err != nil {
+				log.Fatalf("Failed to parse host in URI %q: %v", listen, err)
+			} else if !isLocalhost {
 				log.Fatalf("Plain-text WebSocket listening host must be localhost unless marked as insecure")
 			}
 			fallthrough
@@ -291,10 +298,10 @@ func main() {
 			listenAndServeIdent(srv, listen, "tcp", addr)
 		case "http+prometheus":
 			// Only allow localhost as listening host for security reasons.
-			hostname, _, err := net.SplitHostPort(u.Host)
+			isLocalhost, err := urlIsLocalhost(u)
 			if err != nil {
-				log.Fatalf("invalid host in URI %q: %v", listen, err)
-			} else if hostname != "localhost" {
+				log.Fatalf("Failed to parse host in URI %q: %v", listen, err)
+			} else if !isLocalhost {
 				log.Fatalf("Prometheus listening host must be localhost unless marked as insecure")
 			}
 
@@ -316,10 +323,10 @@ func main() {
 		case "http+pprof":
 			// Only allow localhost as listening host for security reasons.
 			// Users can always explicitly setup reverse proxies if desirable.
-			hostname, _, err := net.SplitHostPort(u.Host)
+			isLocalhost, err := urlIsLocalhost(u)
 			if err != nil {
-				log.Fatalf("invalid host in URI %q: %v", listen, err)
-			} else if hostname != "localhost" {
+				log.Fatalf("Failed to parse host in URI %q: %v", listen, err)
+			} else if !isLocalhost {
 				log.Fatalf("pprof listening host must be localhost")
 			}
 
@@ -334,7 +341,10 @@ func main() {
 			httpSrv := listenAndServeHTTP(httpMux, listen, "tcp", addr, tlsCfg)
 			httpServers = append(httpServers, httpSrv)
 		case "http":
-			if u.Hostname() != "localhost" {
+			isLocalhost, err := urlIsLocalhost(u)
+			if err != nil {
+				log.Fatalf("Failed to parse host in URI %q: %v", listen, err)
+			} else if !isLocalhost {
 				log.Fatalf("Plain-text HTTP listening host must be localhost unless marked as insecure")
 			}
 			fallthrough
@@ -495,4 +505,23 @@ func withDefaultPort(addr, port string) string {
 		addr += ":" + port
 	}
 	return addr
+}
+
+func urlIsLocalhost(url *url.URL) (bool, error) {
+	hostname, _, err := net.SplitHostPort(url.Host)
+	if err != nil {
+		return false, fmt.Errorf("invalid host: %w", err)
+	}
+
+	if hostname == "localhost" {
+		return true, nil
+	}
+
+	addr, err := netip.ParseAddr(hostname)
+	if err != nil {
+		// It is possible that this is just a domain name rather than an IP addr
+		// Just assume that it is not a loopback address
+		return false, nil
+	}
+	return addr.IsLoopback(), nil
 }
