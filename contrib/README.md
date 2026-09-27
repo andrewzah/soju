@@ -15,6 +15,7 @@ supported.
   - `migrate-logs`
   - `znc-import`
 - [systemd service file](soju.service)
+- [Running soju as a systemd user service](systemd-user.md)
 - Third-party tools
   - [chathistorysync]: A synchronization tool for IRC chat history
   - [Convoyeur]: IRCv3 FILEHOST extension adapter to external file upload services
