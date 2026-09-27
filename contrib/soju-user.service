@@ -1,0 +1,16 @@
+[Unit]
+Description=soju IRC bouncer (user service)
+Documentation=https://soju.im/
+Documentation=man:soju(1) man:sojuctl(1)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/soju
+ExecStart=%h/soju/soju -config %h/.config/soju/config
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=on-failure
+
+[Install]
+WantedBy=default.target
