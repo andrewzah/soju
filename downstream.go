@@ -3016,6 +3016,9 @@ func (dc *downstreamConn) handleMessageRegistered(ctx context.Context, msg *irc.
 			var m map[string]string
 			if mt != nil {
 				m = getMessageTargetMetadata(mt)
+				if channel := dc.network.channels.Get(target); channel != nil {
+					m["soju.im/notify"] = channel.Notify.String()
+				}
 			}
 			switch subcommand {
 			case "LIST":
@@ -3051,6 +3054,7 @@ func (dc *downstreamConn) handleMessageRegistered(ctx context.Context, msg *irc.
 			}
 		case "SET", "CLEAR":
 			m := make(map[string]*string)
+			channel := dc.network.channels.Get(target)
 			switch subcommand {
 			case "SET":
 				var k string
@@ -3067,19 +3071,31 @@ func (dc *downstreamConn) handleMessageRegistered(ctx context.Context, msg *irc.
 				m["soju.im/pinned"] = nil
 				m["soju.im/muted"] = nil
 				m["soju.im/blocked"] = nil
-				m["soju.im/alert"] = nil
+				m["soju.im/notify"] = nil
 			}
+			var mtChanged bool
+			var chChanged bool
 			switch subcommand {
 			case "SET":
-				dc.setMessageTargetMetadata(ctx, target, mt, m, "")
+				mtChanged, chChanged = dc.setMessageTargetMetadata(ctx, target, mt, channel, m, "")
 			case "CLEAR":
 				dc.SendBatch(ctx, "metadata", nil, nil, func(batchRef string) {
-					dc.setMessageTargetMetadata(ctx, target, mt, m, batchRef)
+					mtChanged, chChanged = dc.setMessageTargetMetadata(ctx, target, mt, channel, m, batchRef)
 				})
 			}
-			if mt != nil {
+
+			if mt != nil && mtChanged {
 				if err := dc.srv.db.StoreMessageTarget(ctx, dc.network.ID, mt); err != nil {
 					dc.logger.Printf("failed to store the message target for %q: %v", target, err)
+					return ircError{&irc.Message{
+						Command: "FAIL",
+						Params:  []string{"METADATA", "INTERNAL_ERROR", target, "Internal error"},
+					}}
+				}
+			}
+			if channel != nil && chChanged {
+				if err := dc.srv.db.StoreChannel(ctx, dc.network.ID, channel); err != nil {
+					dc.logger.Printf("failed to store the channel for %q: %v", target, err)
 					return ircError{&irc.Message{
 						Command: "FAIL",
 						Params:  []string{"METADATA", "INTERNAL_ERROR", target, "Internal error"},
@@ -3887,7 +3903,7 @@ func (dc *downstreamConn) handleMetadataSub(ctx context.Context, msg *irc.Messag
 			case "soju.im/pinned":
 			case "soju.im/muted":
 			case "soju.im/blocked":
-			case "soju.im/alert":
+			case "soju.im/notify":
 			default:
 				dc.SendMessage(ctx, &irc.Message{
 					Command: "FAIL",
@@ -3914,6 +3930,9 @@ func (dc *downstreamConn) handleMetadataSub(ctx context.Context, msg *irc.Messag
 
 					for _, mt := range messageTargets {
 						m := getMessageTargetMetadata(&mt)
+						if channel := dc.network.channels.Get(mt.Target); channel != nil {
+							m["soju.im/notify"] = channel.Notify.String()
+						}
 						if v, ok := m[k]; ok {
 							dc.SendMessage(ctx, &irc.Message{
 								Command: "METADATA",
@@ -3963,6 +3982,9 @@ func (dc *downstreamConn) sendTargetMetadata(ctx context.Context, mt *database.M
 		return
 	}
 	m := getMessageTargetMetadata(mt)
+	if channel := dc.network.channels.Get(mt.Target); channel != nil {
+		m["soju.im/notify"] = channel.Notify.String()
+	}
 	dc.SendBatch(ctx, "metadata", nil, nil, func(batchRef string) {
 		for k := range dc.metadataSubs {
 			v, ok := m[k]
@@ -3978,7 +4000,7 @@ func (dc *downstreamConn) sendTargetMetadata(ctx context.Context, mt *database.M
 	})
 }
 
-func (dc *downstreamConn) setMessageTargetMetadata(ctx context.Context, target string, mt *database.MessageTarget, m map[string]*string, batchRef string) {
+func (dc *downstreamConn) setMessageTargetMetadata(ctx context.Context, target string, mt *database.MessageTarget, channel *database.Channel, m map[string]*string, batchRef string) (mtChanged, chChanged bool) {
 	var tags irc.Tags
 	if batchRef != "" {
 		tags = irc.Tags{"batch": batchRef}
@@ -3993,19 +4015,42 @@ func (dc *downstreamConn) setMessageTargetMetadata(ctx context.Context, target s
 			continue
 		}
 		var (
-			mv string
-			ok bool
+			mv  string
+			ok  bool
+			err error
 		)
 		switch k {
 		case "soju.im/pinned":
 			mv, ok = parseMessageTargetMetadataBool(v, &mt.Pinned)
+			mtChanged = true
 		case "soju.im/muted":
 			mv, ok = parseMessageTargetMetadataBool(v, &mt.Muted)
+			mtChanged = true
+			if channel != nil {
+				if mt.Muted {
+					channel.Notify = database.FilterNone
+				} else {
+					channel.Notify = database.FilterDefault
+				}
+				chChanged = true
+			}
 		case "soju.im/blocked":
 			mv, ok = parseMessageTargetMetadataBool(v, &mt.Blocked)
-		case "soju.im/alert":
-			mv, ok = parseMessageTargetMetadataBool(v, &mt.Alert)
+			mtChanged = true
+		case "soju.im/notify":
+			if channel != nil {
+				channel.Notify, ok = parseMessageFilterString(v)
+				chChanged = true
+			} else {
+				var mf database.MessageFilter
+				mf, ok = parseMessageFilterString(v)
+				mt.Muted = mf == database.FilterNone
+				mtChanged = true
+			}
+			mv = *v
 		default:
+			mtChanged = false
+			chChanged = false
 			dc.SendMessage(ctx, &irc.Message{
 				Tags:    tags,
 				Command: "FAIL",
@@ -4014,10 +4059,22 @@ func (dc *downstreamConn) setMessageTargetMetadata(ctx context.Context, target s
 			continue
 		}
 		if !ok {
+			mtChanged = false
+			chChanged = false
 			dc.SendMessage(ctx, &irc.Message{
 				Tags:    tags,
 				Command: "FAIL",
 				Params:  []string{"METADATA", "VALUE_INVALID", "Invalid value"},
+			})
+			continue
+		}
+		if err != nil {
+			mtChanged = false
+			chChanged = false
+			dc.SendMessage(ctx, &irc.Message{
+				Tags:    tags,
+				Command: "FAIL",
+				Params:  []string{"METADATA", "VALUE_INVALID", "Invalid value " + err.Error()},
 			})
 			continue
 		}
@@ -4033,6 +4090,24 @@ func (dc *downstreamConn) setMessageTargetMetadata(ctx context.Context, target s
 			})
 		})
 	}
+	return mtChanged, chChanged
+}
+
+func parseMessageFilterString(v *string) (database.MessageFilter, bool) {
+	if v == nil {
+		return database.FilterDefault, true
+	}
+	switch *v {
+	case "default":
+		return database.FilterDefault, true
+	case "highlight":
+		return database.FilterHighlight, true
+	case "message":
+		return database.FilterMessage, true
+	case "none":
+		return database.FilterNone, true
+	}
+	return database.FilterDefault, false
 }
 
 func parseMessageTargetMetadataBool(v *string, out *bool) (s string, ok bool) {
@@ -4060,18 +4135,15 @@ func getMessageTargetMetadata(mt *database.MessageTarget) map[string]string {
 	}
 	if mt.Muted {
 		m["soju.im/muted"] = "1"
+		m["soju.im/notify"] = "none"
 	} else {
 		m["soju.im/muted"] = "0"
+		m["soju.im/notify"] = "default"
 	}
 	if mt.Blocked {
 		m["soju.im/blocked"] = "1"
 	} else {
 		m["soju.im/blocked"] = "0"
-	}
-	if mt.Alert {
-		m["soju.im/alert"] = "1"
-	} else {
-		m["soju.im/alert"] = "0"
 	}
 	return m
 }

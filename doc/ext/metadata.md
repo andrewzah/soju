@@ -24,6 +24,6 @@ Key | Format | Description
 `soju.im/blocked` | `0` or `1` | Whether the target has been blocked by the user, and messages originating from this source should be hidden
 `soju.im/muted` | `0` or `1` | Whether the buffer has been muted by the user, and should be displayed less prominently than others with silenced notifications
 `soju.im/pinned` | `0` or `1` | Whether the buffer has been pinned by the user, and should be displayed more prominently than others
-`soju.im/alert` | `0` or `1` | Whether the buffer should send a notification of all messsages to a user
+`soju.im/notify` | `default`, `none`, `highlight` or `message` | Whether the buffer should send a notification on all, highlighted or no messsages to a user, default behavior is highlight.
 
 [IRCv3 metadata]: https://ircv3.net/specs/extensions/metadata

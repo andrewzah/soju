@@ -43,7 +43,7 @@ CREATE TABLE Channel (
 	key TEXT,
 	detached INTEGER NOT NULL DEFAULT 0,
 	detached_internal_msgid TEXT,
-	relay_detached INTEGER NOT NULL DEFAULT 0,
+	notify INTEGER NOT NULL DEFAULT 0,
 	reattach_on INTEGER NOT NULL DEFAULT 0,
 	detach_after INTEGER NOT NULL DEFAULT 0,
 	detach_on INTEGER NOT NULL DEFAULT 0,
@@ -132,7 +132,6 @@ CREATE TABLE MessageTarget (
 	pinned INTEGER NOT NULL DEFAULT 0,
 	muted INTEGER NOT NULL DEFAULT 0,
 	blocked INTEGER NOT NULL DEFAULT 0,
-	alert INTEGER NOT NULL DEFAULT 0,
 	FOREIGN KEY(network) REFERENCES Network(id),
 	UNIQUE(network, target)
 );

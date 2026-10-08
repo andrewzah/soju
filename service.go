@@ -332,12 +332,12 @@ func init() {
 					handle: handleServiceChannelStatus,
 				},
 				"create": {
-					usage:  "<name> [-detached true|false] [-relay-detached default|none|highlight|message] [-reattach-on default|none|highlight|message] [-detach-after <duration>] [-detach-on default|none|highlight|message]",
+					usage:  "<name> [-detached true|false] [-notify default|none|highlight|message] [-reattach-on default|none|highlight|message] [-detach-after <duration>] [-detach-on default|none|highlight|message]",
 					desc:   "create a channel",
 					handle: handleServiceChannelCreate,
 				},
 				"update": {
-					usage:  "<name> [-detached true|false] [-relay-detached default|none|highlight|message] [-reattach-on default|none|highlight|message] [-detach-after <duration>] [-detach-on default|none|highlight|message]",
+					usage:  "<name> [-detached true|false] [-notify default|none|highlight|message] [-reattach-on default|none|highlight|message] [-detach-after <duration>] [-detach-on default|none|highlight|message]",
 					desc:   "update a channel",
 					handle: handleServiceChannelUpdate,
 				},
@@ -1400,14 +1400,14 @@ func parseFilter(filter string) (database.MessageFilter, error) {
 
 type channelFlagSet struct {
 	*flag.FlagSet
-	Detached                                         *bool
-	RelayDetached, ReattachOn, DetachAfter, DetachOn *string
+	Detached                                  *bool
+	Notify, ReattachOn, DetachAfter, DetachOn *string
 }
 
 func newChannelFlagSet() *channelFlagSet {
 	fs := &channelFlagSet{FlagSet: newFlagSet()}
 	fs.Var(boolPtrFlag{&fs.Detached}, "detached", "")
-	fs.Var(stringPtrFlag{&fs.RelayDetached}, "relay-detached", "")
+	fs.Var(stringPtrFlag{&fs.Notify}, "notify", "")
 	fs.Var(stringPtrFlag{&fs.ReattachOn}, "reattach-on", "")
 	fs.Var(stringPtrFlag{&fs.DetachAfter}, "detach-after", "")
 	fs.Var(stringPtrFlag{&fs.DetachOn}, "detach-on", "")
@@ -1415,12 +1415,12 @@ func newChannelFlagSet() *channelFlagSet {
 }
 
 func (fs *channelFlagSet) update(channel *database.Channel) error {
-	if fs.RelayDetached != nil {
-		filter, err := parseFilter(*fs.RelayDetached)
+	if fs.Notify != nil {
+		filter, err := parseFilter(*fs.Notify)
 		if err != nil {
 			return err
 		}
-		channel.RelayDetached = filter
+		channel.Notify = filter
 	}
 	if fs.ReattachOn != nil {
 		filter, err := parseFilter(*fs.ReattachOn)

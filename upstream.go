@@ -749,7 +749,7 @@ func (uc *upstreamConn) handleMessage(ctx context.Context, msg *irc.Message) err
 		ch := uc.network.channels.Get(bufferName)
 		highlight := false
 		detached := false
-		alert := false
+		channelNotify := false
 		if ch != nil && isText && !self {
 			if ch.Detached {
 				uc.handleDetachedMessage(ctx, ch, msg)
@@ -760,20 +760,14 @@ func (uc *upstreamConn) handleMessage(ctx context.Context, msg *irc.Message) err
 				uc.updateChannelAutoDetach(bufferName)
 			}
 
-			cmt, err := uc.srv.db.GetMessageTarget(ctx, uc.network.ID, ch.Name)
-			if err != nil {
-				uc.logger.Printf("failed to get the message target for %q: %v", ch.Name, err)
-			}
-			if cmt != nil {
-				alert = cmt.Alert
-			}
+			channelNotify = ch.Notify != database.FilterNone && ((highlight && (ch.Notify == database.FilterDefault || ch.Notify == database.FilterHighlight)) || ch.Notify == database.FilterMessage)
 
-			if ch.Detached && ch.RelayDetached == database.FilterNone {
+			if ch.Detached && ch.Notify == database.FilterNone {
 				detached = true
 			}
 		}
 
-		sendWebPush := !self && !detached && isText && (highlight || directMessage || alert)
+		sendWebPush := !self && !detached && isText && (directMessage || channelNotify)
 
 		sourceCM := uc.network.casemap(msg.Prefix.Name)
 		mt, err := uc.srv.db.GetMessageTarget(ctx, uc.network.ID, sourceCM)

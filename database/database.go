@@ -261,6 +261,20 @@ const (
 	FilterMessage
 )
 
+func (mf MessageFilter) String() string {
+	switch mf {
+	case FilterDefault:
+		return "default"
+	case FilterHighlight:
+		return "highlight"
+	case FilterMessage:
+		return "message"
+	case FilterNone:
+		return "none"
+	}
+	return ""
+}
+
 type Channel struct {
 	ID   int64
 	Name string
@@ -269,10 +283,10 @@ type Channel struct {
 	Detached              bool
 	DetachedInternalMsgID string
 
-	RelayDetached MessageFilter
-	ReattachOn    MessageFilter
-	DetachAfter   time.Duration
-	DetachOn      MessageFilter
+	Notify      MessageFilter
+	ReattachOn  MessageFilter
+	DetachAfter time.Duration
+	DetachOn    MessageFilter
 }
 
 type DeviceCertificate struct {
@@ -333,7 +347,6 @@ type MessageTarget struct {
 	Pinned  bool
 	Muted   bool
 	Blocked bool
-	Alert   bool
 }
 
 func toNullString(s string) sql.NullString {

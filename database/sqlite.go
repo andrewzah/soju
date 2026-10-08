@@ -565,7 +565,7 @@ func (db *SqliteDB) ListChannels(ctx context.Context, networkID int64) ([]Channe
 
 	rows, err := db.db.QueryContext(ctx, `SELECT
 			id, name, key, detached, detached_internal_msgid,
-			relay_detached, reattach_on, detach_after, detach_on
+			notify, reattach_on, detach_after, detach_on
 		FROM Channel
 		WHERE network = ?`, networkID)
 	if err != nil {
@@ -578,7 +578,7 @@ func (db *SqliteDB) ListChannels(ctx context.Context, networkID int64) ([]Channe
 		var ch Channel
 		var key, detachedInternalMsgID sql.NullString
 		var detachAfter int64
-		if err := rows.Scan(&ch.ID, &ch.Name, &key, &ch.Detached, &detachedInternalMsgID, &ch.RelayDetached, &ch.ReattachOn, &detachAfter, &ch.DetachOn); err != nil {
+		if err := rows.Scan(&ch.ID, &ch.Name, &key, &ch.Detached, &detachedInternalMsgID, &ch.Notify, &ch.ReattachOn, &detachAfter, &ch.DetachOn); err != nil {
 			return nil, err
 		}
 		ch.Key = key.String
@@ -603,7 +603,7 @@ func (db *SqliteDB) StoreChannel(ctx context.Context, networkID int64, ch *Chann
 		sql.Named("key", toNullString(ch.Key)),
 		sql.Named("detached", ch.Detached),
 		sql.Named("detached_internal_msgid", toNullString(ch.DetachedInternalMsgID)),
-		sql.Named("relay_detached", ch.RelayDetached),
+		sql.Named("notify", ch.Notify),
 		sql.Named("reattach_on", ch.ReattachOn),
 		sql.Named("detach_after", int64(math.Ceil(ch.DetachAfter.Seconds()))),
 		sql.Named("detach_on", ch.DetachOn),
@@ -615,13 +615,13 @@ func (db *SqliteDB) StoreChannel(ctx context.Context, networkID int64, ch *Chann
 	if ch.ID != 0 {
 		_, err = db.db.ExecContext(ctx, `UPDATE Channel
 			SET network = :network, name = :name, key = :key, detached = :detached,
-				detached_internal_msgid = :detached_internal_msgid, relay_detached = :relay_detached,
+				detached_internal_msgid = :detached_internal_msgid, notify = :notify,
 				reattach_on = :reattach_on, detach_after = :detach_after, detach_on = :detach_on
 			WHERE id = :id`, args...)
 	} else {
 		var res sql.Result
-		res, err = db.db.ExecContext(ctx, `INSERT INTO Channel(network, name, key, detached, detached_internal_msgid, relay_detached, reattach_on, detach_after, detach_on)
-			VALUES (:network, :name, :key, :detached, :detached_internal_msgid, :relay_detached, :reattach_on, :detach_after, :detach_on)`, args...)
+		res, err = db.db.ExecContext(ctx, `INSERT INTO Channel(network, name, key, detached, detached_internal_msgid, notify, reattach_on, detach_after, detach_on)
+			VALUES (:network, :name, :key, :detached, :detached_internal_msgid, :notify, :reattach_on, :detach_after, :detach_on)`, args...)
 		if err != nil {
 			return err
 		}
@@ -1021,11 +1021,11 @@ func (db *SqliteDB) GetMessageTarget(ctx context.Context, networkID int64, targe
 	}
 
 	row := db.db.QueryRowContext(ctx, `
-		SELECT id, pinned, muted, blocked, alert FROM MessageTarget WHERE network = :network AND target = :target`,
+		SELECT id, pinned, muted, blocked FROM MessageTarget WHERE network = :network AND target = :target`,
 		sql.Named("network", networkID),
 		sql.Named("target", target),
 	)
-	if err := row.Scan(&mt.ID, &mt.Pinned, &mt.Muted, &mt.Blocked, &mt.Alert); err != nil && err != sql.ErrNoRows {
+	if err := row.Scan(&mt.ID, &mt.Pinned, &mt.Muted, &mt.Blocked); err != nil && err != sql.ErrNoRows {
 		return nil, err
 	}
 	return mt, nil
@@ -1036,9 +1036,9 @@ func (db *SqliteDB) ListMessageTargets(ctx context.Context, networkID int64) ([]
 	defer cancel()
 
 	rows, err := db.db.QueryContext(ctx, `
-		SELECT id, target, pinned, muted, blocked, alert
+		SELECT id, target, pinned, muted, blocked
 		FROM MessageTarget
-		WHERE network = ? AND (pinned OR muted OR blocked OR alert)`,
+		WHERE network = ? AND (pinned OR muted OR blocked)`,
 		networkID)
 	if err != nil {
 		return nil, err
@@ -1048,7 +1048,7 @@ func (db *SqliteDB) ListMessageTargets(ctx context.Context, networkID int64) ([]
 	var mts []MessageTarget
 	for rows.Next() {
 		var mt MessageTarget
-		err := rows.Scan(&mt.ID, &mt.Target, &mt.Pinned, &mt.Muted, &mt.Blocked, &mt.Alert)
+		err := rows.Scan(&mt.ID, &mt.Target, &mt.Pinned, &mt.Muted, &mt.Blocked)
 		if err != nil {
 			return nil, err
 		}
@@ -1072,20 +1072,19 @@ func (db *SqliteDB) StoreMessageTarget(ctx context.Context, networkID int64, mt 
 		sql.Named("pinned", mt.Pinned),
 		sql.Named("muted", mt.Muted),
 		sql.Named("blocked", mt.Blocked),
-		sql.Named("alert", mt.Alert),
 	}
 
 	var err error
 	if mt.ID != 0 {
 		_, err = db.db.ExecContext(ctx, `
-			UPDATE MessageTarget SET pinned = :pinned, muted = :muted, blocked = :blocked, alert = :alert WHERE id = :id`,
+			UPDATE MessageTarget SET pinned = :pinned, muted = :muted, blocked = :blocked WHERE id = :id`,
 			args...)
 	} else {
 		var res sql.Result
 		res, err = db.db.ExecContext(ctx, `
 			INSERT INTO
-			MessageTarget(network, target, pinned, muted, blocked, alert)
-			VALUES (:network, :target, :pinned, :muted, :blocked, :alert)`,
+			MessageTarget(network, target, pinned, muted, blocked)
+			VALUES (:network, :target, :pinned, :muted, :blocked)`,
 			args...)
 		if err != nil {
 			return err

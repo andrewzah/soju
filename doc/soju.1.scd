@@ -444,18 +444,22 @@ character.
 		useful to e.g. collect logs and highlights in low-interest or
 		high-traffic channels.
 
-	*-relay-detached* <mode>
-		Set when to relay messages from detached channels to the user with a BouncerServ NOTICE.
+	*-notify* <mode>
+		Set when to relay messages from detached channels, or configure channel notifications
+		to the user with a BouncerServ NOTICE.
 
 		Modes are:
 
 		*message*
+			Notify on all messages from this channel when attached.
 			Relay any message from this channel when detached.
 
 		*highlight*
+			Notify on only highligted messages from this channel when attached.		
 			Relay only messages mentioning you when detached.
 
 		*none*
+			Don't notify on any messages from this channel when attached.
 			Don't relay any messages from this channel when detached.
 
 		*default*

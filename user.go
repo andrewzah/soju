@@ -514,7 +514,7 @@ func (net *network) isHighlight(msg *irc.Message) bool {
 
 func (net *network) detachedMessageNeedsRelay(ch *database.Channel, msg *irc.Message) bool {
 	highlight := net.isHighlight(msg)
-	return ch.RelayDetached == database.FilterMessage || ((ch.RelayDetached == database.FilterHighlight || ch.RelayDetached == database.FilterDefault) && highlight)
+	return ch.Notify == database.FilterMessage || ((ch.Notify == database.FilterHighlight || ch.Notify == database.FilterDefault) && highlight)
 }
 
 func (net *network) autoSaveSASLPlain(ctx context.Context, username, password string) {
