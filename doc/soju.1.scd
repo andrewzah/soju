@@ -210,6 +210,9 @@ The following directives are supported:
 	HTTP header fields). The special name "localhost" accepts the loopback
 	addresses 127.0.0.0/8 and ::1/128.
 
+	On TLS listeners, the PROXY protocol header is read in cleartext before the
+	TLS handshake, so the network between the proxy and soju must be trusted.
+
 	By default, all IPs are rejected.
 
 *accept-proxy-unix* true|false

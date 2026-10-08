@@ -32,7 +32,7 @@ type ircConn interface {
 	SetWriteDeadline(time.Time) error
 	RemoteAddr() net.Addr
 	LocalAddr() net.Addr
-	GetPeerCertificate() *x509.Certificate
+	GetPeerCertificate(ctx context.Context) *x509.Certificate
 }
 
 type netConn net.Conn
@@ -42,21 +42,30 @@ type netIRCConn struct {
 	netConn
 }
 
-func (nc netIRCConn) GetPeerCertificate() *x509.Certificate {
+func (nc netIRCConn) GetPeerCertificate(ctx context.Context) *x509.Certificate {
 	var c net.Conn = nc.netConn
-	if pc, ok := c.(*proxyproto.Conn); ok {
-		header := pc.ProxyHeader()
-		if header != nil {
-			cert, _ := certFromProxyprotoHeader(header)
-			return cert
-		}
-		c = pc.Raw()
+	var tlsConn *tls.Conn
+	if tc, ok := c.(*tls.Conn); ok {
+		tlsConn = tc
+		c = tc.NetConn()
 	}
-	tc, ok := c.(*tls.Conn)
-	if !ok {
+	if pc, ok := c.(*proxyproto.Conn); ok {
+		if header := pc.ProxyHeader(); header != nil {
+			if cert, _ := certFromProxyprotoHeader(header); cert != nil {
+				return cert
+			}
+		}
+	}
+	if tlsConn == nil {
 		return nil
 	}
-	certs := tc.ConnectionState().PeerCertificates
+	// ConnectionState().PeerCertificates does not load certificates;
+	// we need to handshake beforehand to get them.
+	// (Noop if handshake already succeeded.)
+	if err := tlsConn.HandshakeContext(ctx); err != nil {
+		return nil
+	}
+	certs := tlsConn.ConnectionState().PeerCertificates
 	if len(certs) == 0 {
 		return nil
 	}
@@ -175,7 +184,7 @@ func (wic *websocketIRCConn) LocalAddr() net.Addr {
 	return websocketAddr("")
 }
 
-func (wic *websocketIRCConn) GetPeerCertificate() *x509.Certificate {
+func (wic *websocketIRCConn) GetPeerCertificate(ctx context.Context) *x509.Certificate {
 	clientCert := wic.req.Header.Get("Client-Cert")
 	if clientCert != "" && wic.acceptProxy {
 		cert, _ := parseClientCert(clientCert)

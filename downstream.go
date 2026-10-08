@@ -403,6 +403,9 @@ type downstreamConn struct {
 }
 
 func newDownstreamConn(srv *Server, ic ircConn, id uint64) *downstreamConn {
+	ctx, cancel := context.WithTimeout(context.TODO(), downstreamRegisterTimeout)
+	defer cancel()
+
 	srvConfig := srv.Config()
 	remoteAddr := ic.RemoteAddr().String()
 	logger := &prefixLogger{srv.Logger, fmt.Sprintf("downstream %q: ", remoteAddr)}
@@ -430,7 +433,7 @@ func newDownstreamConn(srv *Server, ic ircConn, id uint64) *downstreamConn {
 		dc.caps.Available[k] = v
 	}
 	saslMechanisms := serverSASLMechanisms(dc.srv)
-	if srvConfig.ClientCertAuth && ic.GetPeerCertificate() != nil {
+	if srvConfig.ClientCertAuth && ic.GetPeerCertificate(ctx) != nil {
 		saslMechanisms = append(saslMechanisms, "EXTERNAL")
 	}
 	dc.caps.Available["sasl"] = strings.Join(saslMechanisms, ",")
@@ -852,7 +855,7 @@ func (dc *downstreamConn) handleMessageUnregistered(ctx context.Context, msg *ir
 				err = fmt.Errorf("SASL EXTERNAL not supported")
 				break
 			}
-			cert := dc.conn.conn.GetPeerCertificate()
+			cert := dc.conn.conn.GetPeerCertificate(ctx)
 			if cert == nil {
 				err = fmt.Errorf("TLS client certificate not sent")
 				break
@@ -3500,7 +3503,7 @@ func (dc *downstreamConn) handleMessageRegistered(ctx context.Context, msg *irc.
 				return err
 			}
 
-			pc := dc.conn.conn.GetPeerCertificate()
+			pc := dc.conn.conn.GetPeerCertificate(ctx)
 			if pc == nil {
 				return ircError{&irc.Message{
 					Command: "FAIL",
@@ -3539,13 +3542,13 @@ func (dc *downstreamConn) handleMessageRegistered(ctx context.Context, msg *irc.
 					}}
 				}
 			} else {
-				if dc.conn.conn.GetPeerCertificate() == nil {
+				if dc.conn.conn.GetPeerCertificate(ctx) == nil {
 					return ircError{&irc.Message{
 						Command: "FAIL",
 						Params:  []string{"CLIENTCERT", "NOCERT", "DELETE", "No TLS client certificate is used"},
 					}}
 				}
-				b := sha512.Sum512(dc.conn.conn.GetPeerCertificate().Raw)
+				b := sha512.Sum512(dc.conn.conn.GetPeerCertificate(ctx).Raw)
 				h = b[:]
 				fingerprint = strings.ToUpper(hex.EncodeToString(h))
 			}

@@ -1639,7 +1639,7 @@ func handleServiceDeviceCertificateCreate(ctx *serviceContext, params []string) 
 		return fmt.Errorf("unexpected argument: %v", fs.Arg(0))
 	}
 	if *fingerprint == "" && ctx.dc != nil {
-		if cert := ctx.dc.conn.conn.GetPeerCertificate(); cert != nil {
+		if cert := ctx.dc.conn.conn.GetPeerCertificate(ctx); cert != nil {
 			h := sha512.Sum512(cert.Raw)
 			s := strings.ToUpper(hex.EncodeToString(h[:]))
 			var sb strings.Builder
