@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -26,6 +27,7 @@ var ErrCleanup = errors.New("msgstore cleanup error")
 const (
 	fsMessageStoreMaxFiles = 20
 	fsMessageStoreMaxTries = 100
+	fsLogFileLayout        = "2006-01-02.log"
 )
 
 func EscapeFilename(unsafe string) (safe string) {
@@ -114,10 +116,34 @@ func NewFSStore(root string, user *database.User) *fsMessageStore {
 	}
 }
 
+func (ms *fsMessageStore) logDir(network *database.Network, entity string) string {
+	return filepath.Join(ms.root, EscapeFilename(network.GetName()), EscapeFilename(entity))
+}
+
 func (ms *fsMessageStore) logPath(network *database.Network, entity string, t time.Time) string {
-	year, month, day := t.Date()
-	filename := fmt.Sprintf("%04d-%02d-%02d.log", year, month, day)
-	return filepath.Join(ms.root, EscapeFilename(network.GetName()), EscapeFilename(entity), filename)
+	return filepath.Join(ms.logDir(network, entity), t.Format(fsLogFileLayout))
+}
+
+func (ms *fsMessageStore) listLogDays(network *database.Network, entity string) ([]time.Time, error) {
+	entries, err := os.ReadDir(ms.logDir(network, entity))
+	if os.IsNotExist(err) {
+		return nil, nil
+	} else if err != nil {
+		return nil, err
+	}
+
+	var days []time.Time
+	for _, entry := range entries {
+		if entry.IsDir() {
+			continue
+		}
+		day, err := time.ParseInLocation(fsLogFileLayout, entry.Name(), time.Local)
+		if err != nil {
+			continue
+		}
+		days = append(days, day)
+	}
+	return days, nil
 }
 
 // nextMsgID queries the message ID for the next message to be written to f.
@@ -252,7 +278,7 @@ func (ms *fsMessageStore) parseMessagesBefore(ref time.Time, end time.Time, opti
 		msg, t, err := ms.parseMessage(sc.Text(), options.Network, options.Entity, ref, options.Events)
 		if err != nil {
 			return nil, err
-		} else if msg == nil || !t.After(end) {
+		} else if msg == nil || (!end.IsZero() && !t.After(end)) {
 			continue
 		} else if !t.Before(ref) {
 			break
@@ -303,7 +329,7 @@ func (ms *fsMessageStore) parseMessagesAfter(ref time.Time, end time.Time, optio
 			return nil, err
 		} else if msg == nil || !t.After(ref) {
 			continue
-		} else if !t.Before(end) {
+		} else if !end.IsZero() && !t.Before(end) {
 			break
 		}
 		if selector != nil && !selector(msg) {
@@ -320,19 +346,38 @@ func (ms *fsMessageStore) parseMessagesAfter(ref time.Time, end time.Time, optio
 }
 
 func (ms *fsMessageStore) getBeforeTime(ctx context.Context, start time.Time, end time.Time, options *LoadMessageOptions, selector func(m *irc.Message) bool) ([]*irc.Message, error) {
-	if start.IsZero() {
-		start = time.Now()
-	} else {
-		start = start.In(time.Local)
-	}
+	start = start.In(time.Local)
 	end = end.In(time.Local)
+
+	days, err := ms.listLogDays(options.Network, options.Entity)
+	if err != nil {
+		return nil, err
+	}
+	i := len(days) - 1
+	if !start.IsZero() {
+		// Find the first existing file before our time (possibly skipping over a gap).
+		var found bool
+		i, found = slices.BinarySearchFunc(days, truncateDay(start), time.Time.Compare)
+		if !found {
+			i--
+		}
+	}
+
 	messages := make([]*irc.Message, options.Limit)
 	remaining := options.Limit
 	tries := 0
-	for remaining > 0 && tries < fsMessageStoreMaxTries && end.Before(start) {
+	for ; remaining > 0 && tries < fsMessageStoreMaxTries && i >= 0; i-- {
+		ref := endOfDay(days[i])
+		if !start.IsZero() && start.Before(ref) {
+			ref = start
+		}
+		if !end.IsZero() && !end.Before(ref) {
+			break
+		}
+
 		parseOptions := *options
 		parseOptions.Limit = remaining
-		buf, err := ms.parseMessagesBefore(start, end, &parseOptions, -1, selector)
+		buf, err := ms.parseMessagesBefore(ref, end, &parseOptions, -1, selector)
 		if err != nil {
 			return nil, err
 		}
@@ -343,8 +388,6 @@ func (ms *fsMessageStore) getBeforeTime(ctx context.Context, start time.Time, en
 		}
 		copy(messages[remaining-len(buf):], buf)
 		remaining -= len(buf)
-		year, month, day := start.Date()
-		start = time.Date(year, month, day, 0, 0, 0, 0, start.Location()).Add(-1)
 
 		if err := ctx.Err(); err != nil {
 			return nil, err
@@ -360,18 +403,33 @@ func (ms *fsMessageStore) LoadBeforeTime(ctx context.Context, start time.Time, e
 
 func (ms *fsMessageStore) getAfterTime(ctx context.Context, start time.Time, end time.Time, options *LoadMessageOptions, selector func(m *irc.Message) bool) ([]*irc.Message, error) {
 	start = start.In(time.Local)
-	if end.IsZero() {
-		end = time.Now()
-	} else {
-		end = end.In(time.Local)
+	end = end.In(time.Local)
+
+	days, err := ms.listLogDays(options.Network, options.Entity)
+	if err != nil {
+		return nil, err
 	}
+	i := 0
+	if !start.IsZero() {
+		// Find the first existing file after our time (possibly skipping over a gap).
+		i, _ = slices.BinarySearchFunc(days, truncateDay(start), time.Time.Compare)
+	}
+
 	var messages []*irc.Message
 	remaining := options.Limit
 	tries := 0
-	for remaining > 0 && tries < fsMessageStoreMaxTries && start.Before(end) {
+	for ; remaining > 0 && tries < fsMessageStoreMaxTries && i < len(days); i++ {
+		ref := days[i]
+		if ref.Before(start) {
+			ref = start
+		}
+		if !end.IsZero() && !ref.Before(end) {
+			break
+		}
+
 		parseOptions := *options
 		parseOptions.Limit = remaining
-		buf, err := ms.parseMessagesAfter(start, end, &parseOptions, selector)
+		buf, err := ms.parseMessagesAfter(ref, end, &parseOptions, selector)
 		if err != nil {
 			return nil, err
 		}
@@ -382,8 +440,6 @@ func (ms *fsMessageStore) getAfterTime(ctx context.Context, start time.Time, end
 		}
 		messages = append(messages, buf...)
 		remaining -= len(buf)
-		year, month, day := start.Date()
-		start = time.Date(year, month, day+1, 0, 0, 0, 0, start.Location())
 
 		if err := ctx.Err(); err != nil {
 			return nil, err
@@ -412,19 +468,23 @@ func (ms *fsMessageStore) LoadLatestID(ctx context.Context, id string, options *
 		}
 	}
 
+	days, err := ms.listLogDays(options.Network, options.Entity)
+	if err != nil {
+		return nil, err
+	}
+
 	history := make([]*irc.Message, options.Limit)
-	t := time.Now()
 	remaining := options.Limit
 	tries := 0
-	for remaining > 0 && tries < fsMessageStoreMaxTries && !truncateDay(t).Before(afterTime) {
+	for i := len(days) - 1; remaining > 0 && tries < fsMessageStoreMaxTries && i >= 0 && !days[i].Before(afterTime); i-- {
 		var offset int64 = -1
-		if afterOffset >= 0 && truncateDay(t).Equal(afterTime) {
+		if afterOffset >= 0 && days[i].Equal(afterTime) {
 			offset = afterOffset
 		}
 
 		parseOptions := *options
 		parseOptions.Limit = remaining
-		buf, err := ms.parseMessagesBefore(t, time.Time{}, &parseOptions, offset, nil)
+		buf, err := ms.parseMessagesBefore(endOfDay(days[i]), time.Time{}, &parseOptions, offset, nil)
 		if err != nil {
 			return nil, err
 		}
@@ -435,8 +495,6 @@ func (ms *fsMessageStore) LoadLatestID(ctx context.Context, id string, options *
 		}
 		copy(history[remaining-len(buf):], buf)
 		remaining -= len(buf)
-		year, month, day := t.Date()
-		t = time.Date(year, month, day, 0, 0, 0, 0, t.Location()).Add(-1)
 
 		if err := ctx.Err(); err != nil {
 			return nil, err
@@ -561,6 +619,11 @@ func (ms *fsMessageStore) RenameNetwork(oldNet, newNet *database.Network) error 
 func truncateDay(t time.Time) time.Time {
 	year, month, day := t.Date()
 	return time.Date(year, month, day, 0, 0, 0, 0, t.Location())
+}
+
+func endOfDay(t time.Time) time.Time {
+	year, month, day := t.Date()
+	return time.Date(year, month, day+1, 0, 0, 0, 0, t.Location()).Add(-1)
 }
 
 func truncateSecond(t time.Time) time.Time {
