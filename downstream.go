@@ -3331,9 +3331,35 @@ func (dc *downstreamConn) handleMessageRegistered(ctx context.Context, msg *irc.
 					Params:  []string{msg.Command, "INVALID_PARAMS", criteria, "Invalid criteria"},
 				}}
 			}
-			now := time.Now()
-			if timestamp.After(now) {
-				timestamp = now
+			if now := time.Now(); r.Timestamp.Before(timestamp) && timestamp.After(now) {
+				// MARKREAD time is after now(). Only allow it if the server clock is ahead of us;
+				// i.e. if we have a message more recent than now() in history.
+				limit := now
+				if store, ok := dc.user.msgStore.(msgstore.ChatHistoryStore); ok {
+					history, err := store.LoadBeforeTime(ctx, time.Time{}, time.Time{}, &msgstore.LoadMessageOptions{
+						Network: &network.Network,
+						Entity:  targetCM,
+						Limit:   1,
+						Events:  true,
+					})
+					var latest time.Time
+					if err == nil && len(history) > 0 {
+						latest, err = time.Parse(xirc.ServerTimeLayout, history[0].Tags["time"])
+					}
+					if err != nil {
+						dc.logger.Printf("failed to get the latest message time for %q: %v", target, err)
+						return ircError{&irc.Message{
+							Command: "FAIL",
+							Params:  []string{msg.Command, "INTERNAL_ERROR", target, "Internal error"},
+						}}
+					}
+					if latest.After(limit) {
+						limit = latest
+					}
+				}
+				if timestamp.After(limit) {
+					timestamp = limit
+				}
 			}
 			if r.Timestamp.Before(timestamp) {
 				r.Timestamp = timestamp
