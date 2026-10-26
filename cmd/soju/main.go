@@ -49,7 +49,9 @@ func (v *stringSliceFlag) Set(s string) error {
 var (
 	configPath string
 	debug      bool
+
 	version = "unknown"
+
 	tlsCert atomic.Value // *tls.Certificate
 )
 

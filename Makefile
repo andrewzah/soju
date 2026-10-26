@@ -11,7 +11,7 @@ RUNDIR ?= /run
 sharedstatedir := /var/lib
 config_path := $(SYSCONFDIR)/soju/config
 admin_socket_path := $(RUNDIR)/soju/admin
-version := $(or $(shell git describe --tags),unknown)
+version := $(or $(shell git describe --tags --always --dirty 2>/dev/null),unknown)
 goldflags := -X 'codeberg.org/emersion/soju/config.DefaultPath=$(config_path)' \
 	-X 'codeberg.org/emersion/soju/config.DefaultUnixAdminPath=$(admin_socket_path)' \
 	-X 'main.version=$(version)'
