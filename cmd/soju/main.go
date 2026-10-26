@@ -49,7 +49,7 @@ func (v *stringSliceFlag) Set(s string) error {
 var (
 	configPath string
 	debug      bool
-
+	version = "unknown"
 	tlsCert atomic.Value // *tls.Certificate
 )
 
@@ -149,10 +149,17 @@ func loadConfig() (*config.Server, *soju.Config, error) {
 
 func main() {
 	var listen []string
+	var showVersion bool
 	flag.Var((*stringSliceFlag)(&listen), "listen", "listening address")
 	flag.StringVar(&configPath, "config", config.DefaultPath, "path to configuration file")
 	flag.BoolVar(&debug, "debug", false, "enable debug logging")
+	flag.BoolVar(&showVersion, "version", false, "print version and exit")
 	flag.Parse()
+
+	if showVersion {
+		fmt.Println(version)
+		return
+	}
 
 	cfg, serverCfg, err := loadConfig()
 	if err != nil {
