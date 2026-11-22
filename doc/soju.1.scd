@@ -288,6 +288,49 @@ The following directives are supported:
 		Introspection (RFC 7662).
 	*auth pam*
 		Use PAM authentication.
+	*auth ldap* <options>
+		Use LDAP authentication. Requires a child directive with options:
+			*url* <url>
+				URL of the LDAP server (default "ldap+insecure://localhost:389").
+
+				The following URIs are supported:
+
+				- _[ldaps://][host][:port]_ connects with LDAP over TLS (default
+				  port if omitted: 636)
+				- _ldap+insecure://[host][:port]_ connects with plain LDAP
+				  (default port if omitted: 389)
+				- _ldap+starttls://[host][:port]_ connects with plain LDAP and
+				  then initiates a TLS session (default port if omitted: 389)
+
+			*base-dn* <dn>
+				Base distinguished name of the LDAP server. This option must be
+				specified and doesn't default to anything.
+
+			*read-dn* <dn>
+				Distinguished name of an LDAP user with read access to users and
+				groups. By default, an empty string is used. Depending on LDAP
+				implementation or configuration an empty string enables
+				anonymous bind.
+
+			*read-password* <password>
+				Password for the read distinguished name. By default, an empty
+				string is used. Depending on LDAP implementation or
+				configuration an empty string enables anonymous bind.
+
+			*user-attribute* <attribute>
+				An attribute that will be used to check whether a user exists in
+				LDAP. By default, _cn_ is used.
+
+			*filter* <filter>
+				An optional filter to search the LDAP entry of the user to
+				authenticate. It must begin and end with parenthesis. It will be
+				added with an AND operand to the _user-attribute_ lookup. By
+				default, an empty string is used.
+
+				Example:
+				```
+				filter (&(memberof=spn=soju@acme.org,dc=acme,dc=org)(class=person))
+				```
 
 *client-cert-auth* true|false
 	Enable/disable client certificate authentication. By default, client

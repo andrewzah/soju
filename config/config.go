@@ -3,6 +3,7 @@ package config
 import (
 	"fmt"
 	"net"
+	"net/url"
 	"os"
 	"path"
 	"strconv"
@@ -72,8 +73,9 @@ type MsgStore struct {
 }
 
 type Auth struct {
-	Driver auth.Driver
-	Source string
+	Driver      auth.Driver
+	Source      string
+	LDAPOptions *auth.LDAPOptions
 }
 
 type FileUpload struct {
@@ -148,7 +150,13 @@ func Load(filename string) (*Server, error) {
 		MessageStore []string   `scfg:"message-store"`
 		Log          []string   `scfg:"log"`
 		Auth         []struct {
-			Params []string `scfg:",param"`
+			Params        []string `scfg:",param"`
+			URL           string   `scfg:"url"`
+			BaseDN        string   `scfg:"base-dn"`
+			ReadDN        string   `scfg:"read-dn"`
+			ReadPassword  string   `scfg:"read-password"`
+			UserAttribute string   `scfg:"user-attribute"`
+			Filter        string   `scfg:"filter"`
 		} `scfg:"auth"`
 		FileUpload          []string `scfg:"file-upload"`
 		HTTPOrigin          []string `scfg:"http-origin"`
@@ -226,6 +234,7 @@ func Load(filename string) (*Server, error) {
 		srv.Auth = nil
 	}
 	for _, authCfg := range raw.Auth {
+		var ldapOptions *auth.LDAPOptions = nil
 		driver, source, err := parseDriverSource("auth", authCfg.Params)
 		if err != nil {
 			return nil, err
@@ -239,10 +248,45 @@ func Load(filename string) (*Server, error) {
 			if source == "" {
 				return nil, fmt.Errorf("directive auth: driver %q requires a source", driver)
 			}
+		case auth.DriverLDAP:
+			ldapOptions = &auth.LDAPOptions{}
+			if source != "" {
+				return nil, fmt.Errorf("directive auth: driver %q requires a child directive instead of a source", driver)
+			}
+			if authCfg.URL == "" {
+				ldapOptions.URL = "ldap+insecure://localhost:389"
+			}
+			url, err := url.Parse(authCfg.URL)
+			if err != nil {
+				return nil, fmt.Errorf("directive auth: driver %q failed to parse url: %v", driver, err)
+			}
+			switch url.Scheme {
+			case "ldaps", "":
+				ldapOptions.URL = url.String()
+			case "ldap+insecure":
+				ldapOptions.URL = strings.Replace(url.String(), "ldap+insecure", "ldap", 1)
+			case "ldap+starttls":
+				ldapOptions.URL = strings.Replace(url.String(), "ldap+starttls", "ldap", 1)
+				ldapOptions.StartTLS = true
+			default:
+				return nil, fmt.Errorf("directive auth: driver %q has invalid url: %v", driver, url)
+			}
+			if authCfg.BaseDN == "" {
+				return nil, fmt.Errorf("directive auth: driver %q requires base-dn option to be set", driver)
+			}
+			ldapOptions.BaseDN = authCfg.BaseDN
+			ldapOptions.ReadDN = authCfg.ReadDN
+			ldapOptions.ReadPassword = authCfg.ReadPassword
+			if authCfg.UserAttribute == "" {
+				ldapOptions.UserAttribute = "cn"
+			} else {
+				ldapOptions.UserAttribute = authCfg.UserAttribute
+			}
+			ldapOptions.Filter = authCfg.Filter
 		default:
 			return nil, fmt.Errorf("directive auth: unknown driver %q", driver)
 		}
-		srv.Auth = append(srv.Auth, Auth{Driver: auth.Driver(driver), Source: source})
+		srv.Auth = append(srv.Auth, Auth{Driver: auth.Driver(driver), Source: source, LDAPOptions: ldapOptions})
 	}
 	if raw.FileUpload != nil {
 		driver, source, err := parseDriverSource("file-upload", raw.FileUpload)

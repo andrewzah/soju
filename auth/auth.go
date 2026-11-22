@@ -48,9 +48,20 @@ const (
 	DriverPAM      = Driver("pam")
 	DriverHTTP     = Driver("http")
 	DriverOAuth2   = Driver("oauth2")
+	DriverLDAP     = Driver("ldap")
 )
 
-func New(driver Driver, source string) (*Authenticator, error) {
+type LDAPOptions struct {
+	URL           string
+	StartTLS      bool
+	BaseDN        string
+	ReadDN        string
+	ReadPassword  string
+	UserAttribute string
+	Filter        string
+}
+
+func New(driver Driver, source string, ldapOptions *LDAPOptions) (*Authenticator, error) {
 	switch driver {
 	case DriverInternal:
 		return NewInternal(), nil
@@ -60,6 +71,8 @@ func New(driver Driver, source string) (*Authenticator, error) {
 		return newOAuth2(source)
 	case DriverPAM:
 		return newPAM()
+	case DriverLDAP:
+		return newLDAP(ldapOptions)
 	default:
 		return nil, fmt.Errorf("unknown auth driver %q", driver)
 	}

@@ -96,7 +96,7 @@ func loadConfig() (*config.Server, *soju.Config, error) {
 
 	var authenticator auth.Authenticator
 	for _, authCfg := range raw.Auth {
-		a, err := auth.New(authCfg.Driver, authCfg.Source)
+		a, err := auth.New(authCfg.Driver, authCfg.Source, authCfg.LDAPOptions)
 		if err != nil {
 			return nil, nil, fmt.Errorf("failed to create authenticator %v: %v", authCfg.Driver, err)
 		}
