@@ -355,8 +355,9 @@ func (h *Handler) store(resp http.ResponseWriter, req *http.Request) {
 		http.Error(resp, "failed to write file", http.StatusInternalServerError)
 		return
 	}
-	baseURL := url.URL{Path: "/uploads/"}
-	out = baseURL.ResolveReference(u).String()
+	if !u.IsAbs() && !strings.HasPrefix(out, "/") {
+		out = "uploads/" + out
+	}
 
 	resp.Header().Set("Location", out)
 	resp.WriteHeader(http.StatusCreated)

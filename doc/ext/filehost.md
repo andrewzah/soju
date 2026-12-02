@@ -72,4 +72,4 @@ Example POST request:
 Example POST response:
 
     HTTP/1.1 201 Created
-    Location: /upload/hoh5eFThae4e.jpeg
+    Location: upload/hoh5eFThae4e.jpeg
