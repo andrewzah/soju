@@ -12,6 +12,7 @@ extensions.
 | [gamja]      | ✓             | ✓                  | ✓          | ✗          | ✗        | ✗         |
 | [goguma]     | ✓             | ✓                  | ✓          | ✓          | ✗        | ✓         |
 | [Halloy]     | ✓             | ✓                  | ✗          | ✗          | ✗        | N/A       |
+| [Harbor]     | ✓             | ✓                  | ✓          | ✗          | ✗        | ✗         |
 | [senpai]     | ✓             | ✓                  | ✓          | ✓          | ✓        | N/A       |
 | [Weechat]    | ✗             | ✓ †                | ✗          | ✗          | ✗        | N/A       |
 
@@ -131,6 +132,15 @@ password = "soju_password"
 For more details, see the [guide on connecting to soju] and [server chathistory]
 found in the Halloy docs.
 
+# [Harbor]
+
+Harbor is an IRC client for iOS and Android with native soju integration. It
+supports `chathistory` (`CHATHISTORY LATEST` and `CHATHISTORY TARGETS`),
+`soju.im/bouncer-networks` (`BOUNCER LISTNETWORKS`, `ADDNETWORK`,
+`CHANGENETWORK`, `DELNETWORK`, and `BIND`), and `soju.im/FILEHOST` uploads.
+
+For more details, see the [Harbor soju guide].
+
 # [Hexchat]
 
 Hexchat has support for a small set of IRCv3 capabilities. To prevent
@@ -196,3 +206,5 @@ See `/help cap` for more information.
 [Emacs]: https://www.gnu.org/software/emacs/
 [irssi]: https://irssi.org/
 [glirc]: https://github.com/glguy/irc-core
+[Harbor]: https://harborirc.app
+[Harbor soju guide]: https://harborirc.app/soju
