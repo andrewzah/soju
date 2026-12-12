@@ -13,68 +13,65 @@ import (
 // Provides a unified interface across kernels with traditional single-family
 // sockets and kernels with sockets which allow listening on multiple addresses
 // with a single socket.
+//
+// Accept errors raised by a single listener tear down all listeners.
 type multiListener struct {
 	listeners []net.Listener
 
-	ch        chan acceptResult
-	done      chan struct{}
+	ch        chan net.Conn
 	closeOnce sync.Once
 	closeErr  error
 	wg        sync.WaitGroup
-}
 
-type acceptResult struct {
-	conn net.Conn
-	err  error
+	mu         sync.Mutex
+	acceptErrs []error
 }
 
 func newMultiListener(listeners []net.Listener) net.Listener {
 	ln := &multiListener{
 		listeners: listeners,
-		ch:        make(chan acceptResult),
-		done:      make(chan struct{}),
+		ch:        make(chan net.Conn),
 	}
 	ln.wg.Add(len(listeners))
 	for _, sub := range listeners {
-		go ln.accept(sub)
+		go ln.serve(sub)
 	}
 	return ln
 }
 
-func (ln *multiListener) accept(sub net.Listener) {
+func (ln *multiListener) serve(sub net.Listener) {
 	defer ln.wg.Done()
 	for {
 		conn, err := sub.Accept()
 		if err != nil {
-			ln.closeListeners()
-			select {
-			case ln.ch <- acceptResult{err: err}:
-			case <-ln.done:
+			if !errors.Is(err, net.ErrClosed) {
+				ln.mu.Lock()
+				ln.acceptErrs = append(ln.acceptErrs, err)
+				ln.mu.Unlock()
 			}
+			go ln.Close()
 			return
 		}
-		select {
-		case ln.ch <- acceptResult{conn: conn}:
-		case <-ln.done:
-			conn.Close()
-			return
-		}
+		ln.ch <- conn
 	}
 }
 
 func (ln *multiListener) Accept() (net.Conn, error) {
-	select {
-	case <-ln.done:
-		return nil, net.ErrClosed
-	case res := <-ln.ch:
-		return res.conn, res.err
+	conn, ok := <-ln.ch
+	if ok {
+		return conn, nil
 	}
+
+	// Once all connections have been drained, return underlying listeners'
+	// Accept errors
+	if len(ln.acceptErrs) > 0 {
+		return nil, errors.Join(ln.acceptErrs...)
+	}
+	return nil, net.ErrClosed
 }
 
-// closeListeners closes done and every sub-listener exactly once.
-func (ln *multiListener) closeListeners() {
+func (ln *multiListener) Close() error {
 	ln.closeOnce.Do(func() {
-		close(ln.done)
 		var errs []error
 		for _, sub := range ln.listeners {
 			if err := sub.Close(); err != nil {
@@ -82,12 +79,10 @@ func (ln *multiListener) closeListeners() {
 			}
 		}
 		ln.closeErr = errors.Join(errs...)
-	})
-}
 
-func (ln *multiListener) Close() error {
-	ln.closeListeners()
-	ln.wg.Wait()
+		ln.wg.Wait()
+		close(ln.ch)
+	})
 	return ln.closeErr
 }
 
