@@ -41,6 +41,13 @@ func newOAuth2(authURL string) (*Authenticator, error) {
 	discoveryURL := *u
 	discoveryURL.User = nil
 	discoveryURL.Path = path.Join("/.well-known/oauth-authorization-server", u.Path)
+	// Preserve a trailing slash in the issuer path. Some authorization
+	// servers (e.g. Authentik) serve metadata only on the URL matching the
+	// configured issuer, and fail with a 404 for the same path without a
+	// trailing slash. See https://codeberg.org/emersion/soju/issues/353.
+	if len(u.Path) > 1 && strings.HasSuffix(u.Path, "/") {
+		discoveryURL.Path += "/"
+	}
 	server, err := discoverOAuth2(ctx, discoveryURL.String())
 	if err != nil {
 		return nil, fmt.Errorf("OAuth 2.0 discovery failed: %v", err)
